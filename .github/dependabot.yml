@@ -1,0 +1,28 @@
+# Keep ACEZero's dependencies current. Security updates for known
+# vulnerabilities are separate: they are turned on in the repository's
+# settings, not here.
+version: 2
+updates:
+  # The actions in .github/workflows (checkout, setup-python).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # pyproject.toml's dependencies and extras, as one monthly PR. ACEZero is
+  # installed into other people's environments, so its ">=" minimums are
+  # raised only when a new release falls outside them, never just to match
+  # the latest; security updates (repository settings) raise one past a
+  # known vulnerability.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    versioning-strategy: increase-if-necessary
+    groups:
+      python:
+        patterns: ["*"]
+    open-pull-requests-limit: 5

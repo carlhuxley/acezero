@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ACE's own data when run from this checkout (playbooks, local audit
+# database, API keys) -- see acezero/config/paths.py
+data/
+.local/
+.env
+
+# Prompts test_clean_room_air_gap.py dumps for inspection
+tests/artifacts/
+
+# Build attempt archives ACE writes next to generated modules
+acezero/**/attempts/

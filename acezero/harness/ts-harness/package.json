@@ -1,0 +1,13 @@
+{
+  "name": "ace-ts-harness",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "vitest": "^4.1.11",
+    "eslint": "^9.9.0",
+    "eslint-plugin-security": "^3.0.1",
+    "@typescript-eslint/parser": "^8.0.0"
+  }
+}

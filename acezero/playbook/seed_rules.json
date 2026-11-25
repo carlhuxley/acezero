@@ -1,0 +1,197 @@
+{
+  "schema": "ace.seed_playbook/1",
+  "bullets": [
+    {
+      "id": "seed-001",
+      "section": "strategies_and_hard_rules",
+      "content": "Never branch on or print a literal value copied from a test example (e.g. a specific reason string). Use the input's own field, e.g. print(f\"Nothing to apply: {directive['reason']}\").",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-002",
+      "section": "strategies_and_hard_rules",
+      "content": "Keep a diff to what the spec asks for: do not move, reorder or rename existing code, extract existing inline logic into new helpers, or rewrite working I/O (e.g. open()/json.dump to read_text/write_text), unless the scenario requires it.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-003",
+      "section": "strategies_and_hard_rules",
+      "content": "When the spec says the caller handles a precondition (such as checking whether a file exists), keep the function pure. Do not call Path.exists() or otherwise touch the disk; state the caller's responsibility in the docstring.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-004",
+      "section": "strategies_and_hard_rules",
+      "content": "When the spec says a check must always run, do not add a None (or other sentinel) path that skips it. Let a bad argument raise, for example `set(None)` raising TypeError. Add a test with `pytest.raises` proving that None does not bypass the check.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-005",
+      "section": "strategies_and_hard_rules",
+      "content": "When a scenario says a mark is wrong, fix it inside the function that produces the mark (e.g. mark_ran). Never add a second pass that walks the output again to add or undo marks.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-006",
+      "section": "strategies_and_hard_rules",
+      "content": "Copy the spec literally: names, parameter order and signatures, including `*` for keyword-only, with no added defaults, aliases or extra parameters (`failure_digest(output, limit)` means no `limit=2000`). Code its rule list in order with no unnamed early return. When it names an existing type (e.g. TokenUsage), import and return that type, never a look-alike.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-007",
+      "section": "strategies_and_hard_rules",
+      "content": "When a test and production code disagree, fix the test to match the spec and the real caller (check the call site or a wiring test for true argument types). Never add a wrapper or getattr fallback for a test double, a field or duplicate data because a test reads it, or a condition that keeps an outdated test passing.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-008",
+      "section": "strategies_and_hard_rules",
+      "content": "When a helper or sibling module already provides a value or concept the spec relies on (e.g. _receipt_path, red_guard.test_functions), call it instead of re-deriving it inline, so the two cannot disagree.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-009",
+      "section": "strategies_and_hard_rules",
+      "content": "Never change the shared pulse file-set helpers (PythonLanguagePod._sibling_files, _package_files) for one feature: skipping test_* files, for one, drops real modules like acezero/agents/test_review_agent.py. Filter in the one caller that needs it.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-010",
+      "section": "strategies_and_hard_rules",
+      "content": "At a validation or security boundary, accept only the values the spec allows; never enumerate bad ones. Check exact types (`type(v) is T`) where a subclass would pass (IntEnum, str subclasses), and report a refused type as `type(value).__name__`.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-011",
+      "section": "strategies_and_hard_rules",
+      "content": "Give every new module a docstring saying what it holds and why it exists, in the project's own terms (for a module moved out of another, say from where). Do not name the spec file or describe callers in general terms (\"called by CLI workflows\"). Give each public function a one-line docstring stating what it returns.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-012",
+      "section": "strategies_and_hard_rules",
+      "content": "When you move, rewrite or change the signature of existing code, keep its comments and docstrings, including issue references such as #40 or #59. Change only the sentences your change makes untrue, and update comments that describe behaviour you removed. Do not shorten a docstring to a one-line summary or drop a comment because the code around it moved.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-013",
+      "section": "test_assertion_rules",
+      "content": "Assert every error message the spec promises exactly (`pytest.raises(E, match=f\"^{re.escape(msg)}$\")`), for each public entry point. When the spec gives an allow-list, add cases for values it excludes but no scenario lists.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-014",
+      "section": "test_assertion_rules",
+      "content": "When the spec's examples happen to use already-sorted input lists (e.g. depends_on), add a test with deliberately unsorted input. This catches an implementation that only matches the examples because it preserves input order. Example: depends_on=['src/z.py','src/a.py'] must still yield a.py before z.py.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-015",
+      "section": "test_assertion_rules",
+      "content": "When the spec gives a cleanup step (filtering, collapsing, sorting, deduplicating) to one function and says another processes its input as given, test the second with input the cleanup would change, and assert that input comes through unchanged. Example: render_sequence(events=[e, e]) draws both arrows when collapse_calls is the function that drops repeats.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-016",
+      "section": "test_assertion_rules",
+      "content": "For a 'fall back to plain text' branch, test an input that looks valid but does not qualify and still carries the other fields. For example, use an object with result 5 plus usage, total_cost_usd and modelUsage, then assert zero tokens, cost None, the label as the model and the raw stdout as content. Also test pathological input such as deep nesting for a never-raises requirement.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-017",
+      "section": "test_assertion_rules",
+      "content": "When testing _finish_build_files, pass snapshot_files as {snapshot key: Path} pointing at real files under tmp_path, as ace tdd and tests/test_lint_feedback_wiring.py do. Never pass file text as the values, and never add str-to-Path conversion in production code to make such tests pass.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-018",
+      "section": "test_assertion_rules",
+      "content": "When a function must return a shared, spec-named type, pin it with an identity check such as `assert type(meter.record(1)) is TokenUsage`, importing the shared type from its canonical module.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-019",
+      "section": "test_assertion_rules",
+      "content": "When a function returns a tuple such as (success, iterations), unpack it and assert on the specific element, for example `success, _ = _build_feature(...); assert success is False`. A check like `result != 0` on a tuple is always true and verifies nothing.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-020",
+      "section": "code_snippets",
+      "content": "Validate and normalize in one pass that returns a clean copy, then serialize or use that copy. Never validate the raw input and then pass the raw input on.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-021",
+      "section": "code_snippets",
+      "content": "Accumulate money as Decimal and round at output: `cost = Decimal(str(value))`; `total += cost`; output `float(total.quantize(Decimal(\"0.000001\")))` when any call was priced, else None. Do not sum floats.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-022",
+      "section": "code_snippets",
+      "content": "A JSON parser that must never raise catches both errors json.loads throws on hostile input: `except (ValueError, RecursionError): parsed = None` (malformed text, deep nesting).",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-023",
+      "section": "domain_knowledge",
+      "content": "Any function in src whose name starts with 'test' (e.g. test_file_for) needs `func.__test__ = False` after its definition. Otherwise pytest collects the imported function as a test in every test module that imports it.",
+      "tags": [
+        "curated"
+      ]
+    },
+    {
+      "id": "seed-024",
+      "section": "domain_knowledge",
+      "content": "In pytest output an error line starts with \"E \" or is a bare \"E\"; traceback text can start with \"E\" too (\"Error in ...\"). Test `line.startswith(\"E \") or line.rstrip() == \"E\"`, never `line.startswith(\"E\")`.",
+      "tags": [
+        "curated"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check acezero/ tests/ --output-format=github
+
+  test:
+    # Python policy: require 3.11+, test the floor and the version
+    # development uses.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install
+        # simulation: the simulation tests also run the oracle directly on
+        # the runner to compare it with the containerised result.
+        run: pip install -e ".[dev,dashboard,simulation]"
+
+      - name: Build the sandbox images
+        # ubuntu-latest ships Podman, so the sandbox tests run rather than
+        # skip; without these images they would fail trying to pull
+        # localhost/ace-*-harness from a registry.
+        run: ace setup --all
+
+      - name: Test
+        run: pytest -q --tb=short
+
+  package:
+    # The wheel builds, installs on its own with core dependencies only, and
+    # the CLI and MCP server load without any extra.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install build
+      - run: python -m build
+      - name: Install the wheel alone and run it
+        run: |
+          python -m venv /tmp/wheel-env
+          /tmp/wheel-env/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/wheel-env/bin/ace --help
+          /tmp/wheel-env/bin/ace setup --all --dry-run
+          test -x /tmp/wheel-env/bin/ace-mcp
+          /tmp/wheel-env/bin/python -c "import acezero.cli.factory, acezero.mcp.tools"
+          /tmp/wheel-env/bin/python -c "from acezero.playbook.seed import load_seed; assert load_seed(), 'seed rules missing from the wheel'"

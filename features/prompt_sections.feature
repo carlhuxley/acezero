@@ -1,0 +1,104 @@
+# Issue #128 pass 2d: name and size the parts of a worker prompt, so
+# ace watch can show what a model call was given while it runs.
+#   ace tdd --feature features/prompt_sections.feature
+#     --impl acezero/agents/prompt_sections.py
+#     --test tests/test_prompt_sections.py
+#     --model openrouter/openai/gpt-6-luna-pro
+#
+# Today (checked 2026-11-19 at an earlier commit): WorkerAgent's prompt builders
+# (acezero/agents/worker_agent.py, _test_prompt to _refactor_patch_prompt)
+# join their parts with "\n"; each part after the task text starts with a
+# header line, listed in R2 with the strings quoted from the source
+# (including lint_feedback.lint_prompt's "Lint findings (ruff)",
+# iterative_module_build.dependency_context's "Already-built sibling
+# modules" and _trace_instructions' "COGNITIVE TRACE").
+#
+# acezero/agents/prompt_sections.py (new). Standard library only, no
+# acezero imports. Its public names are exactly SECTION_HEADERS and
+# prompt_sections:
+#   SECTION_HEADERS: tuple[tuple[str, str], ...]
+#   def prompt_sections(prompt: str) -> list[dict[str, object]]
+#
+#   [R1] prompt_sections splits prompt into consecutive sections that
+#        together are the whole prompt: "".join of the section texts
+#        (not returned) == prompt, so the "chars" values sum to
+#        len(prompt). Each section is {"name": str, "chars": int} with
+#        exactly those keys, in prompt order. A section starts at the
+#        beginning of a header line (R2) and runs to the beginning of the
+#        next header line or the end of the prompt. Text before the first
+#        header line is a section named "Task", left out when it is empty.
+#        "" gives [].
+#   [R2] A header line is a line (after removing any leading spaces) that
+#        starts with one of these prefixes; the section's name is the
+#        second string. SECTION_HEADERS is exactly this tuple, in this
+#        order:
+#          ("Existing module (", "Existing module"),
+#          ("Existing file (", "Existing file"),
+#          ("Outline of ", "Outline"),
+#          ("Module context (AST signatures):", "Module context"),
+#          ("Existing tests (already in the file):", "Existing tests"),
+#          ("Current code:", "Current code"),
+#          ("Acceptance criteria", "Acceptance criteria"),
+#          ("Already-built sibling modules", "Sibling modules"),
+#          ("Test file to satisfy:", "Test file"),
+#          ("Test failure output:", "Test failure output"),
+#          ("Lint findings (ruff)", "Lint findings"),
+#          ("Playbook guidance:", "Playbook guidance"),
+#          ("Assertion contract rules:", "Assertion contract rules"),
+#          ("Your previous test was rejected", "Previous test rejected"),
+#          ("Output ONLY", "Output format"),
+#          ("COGNITIVE TRACE", "Cognitive trace")
+#   [R3] Lines inside a fenced block do not start sections: a line whose
+#        text (after removing leading spaces) starts with "```" opens a
+#        block, and the next such line closes it; header-like lines
+#        between them belong to the current section. An unclosed block
+#        runs to the end of the prompt.
+#   [R4] Two sections may share a name (a prompt with two "Existing file
+#        (" blocks gives two "Existing file" sections); they are not
+#        merged.
+#
+# Not in scope: token counts (the caller estimates them from chars);
+# calling it from WorkerAgent (features/worker_agent.feature R5).
+#
+# Testing strategy: tests/test_prompt_sections.py calls prompt_sections on
+# prompts written in the test; no WorkerAgent, no LLM.
+
+Feature: A worker prompt is split into named, sized sections
+  As a user watching a build
+  I want to see what each model call was given and how big each part was
+  So that I can tell why a prompt is large or what feedback a retry carried
+
+  @rule-R1 @rule-R2
+  Scenario: A patch prompt is split at its headers
+    Given prompt = "Modify the EXISTING module below.\nFeature: add\n\nExisting module (add.py):\n```python\ndef add(a, b):\n    return 0\n```\n\nTest file to satisfy:\n```python\ndef test_add():\n    assert add(1, 2) == 3\n```\n\nTest failure output:\nE assert 0 == 3\n\nPlaybook guidance:\n- [b-1] Keep it simple\n\nOutput ONLY one or more SEARCH/REPLACE blocks\nRules:\n- copy it"
+    Then [s["name"] for s in prompt_sections(prompt)] == ["Task", "Existing module", "Test file", "Test failure output", "Playbook guidance", "Output format"]
+    And the "Task" section's chars == len("Modify the EXISTING module below.\nFeature: add\n\n")
+    And sum(s["chars"] for s in prompt_sections(prompt)) == len(prompt)
+    And every section dict has exactly the keys "name" and "chars"
+
+  @rule-R2
+  Scenario: The header table is exact
+    Then SECTION_HEADERS has 16 pairs, its first is ("Existing module (", "Existing module") and its last is ("COGNITIVE TRACE", "Cognitive trace")
+    And prompt_sections("Lint findings (ruff) in the module; fix each one:\n- line 1: F401\n") == [{"name": "Lint findings", "chars": 65}]
+    And prompt_sections("  Current code:\nx = 1\n") == [{"name": "Current code", "chars": 22}]
+
+  @rule-R1 @rule-R3
+  Scenario: Headers inside code blocks do not start sections
+    Given prompt = "Write tests.\nCurrent code:\n```python\n# Test failure output: none\nOutput ONLY = 1\n```\nCOGNITIVE TRACE (required): begin"
+    Then [s["name"] for s in prompt_sections(prompt)] == ["Task", "Current code", "Cognitive trace"]
+    And the sections' chars sum to len(prompt)
+    And prompt_sections("Current code:\n```python\nTest file to satisfy:\n") has the one section "Current code" (the block never closes)
+
+  @rule-R1 @rule-R4
+  Scenario: Edge cases
+    Then prompt_sections("") == []
+    And prompt_sections("Just a task.") == [{"name": "Task", "chars": 12}]
+    And prompt_sections("Playbook guidance:\n- a\n") starts with the "Playbook guidance" section (no "Task" section)
+    And prompt_sections("Existing file (a.py):\nx\nExisting file (b.py):\ny\n") == [{"name": "Existing file", "chars": 24}, {"name": "Existing file", "chars": 24}]
+
+  @rule-R1
+  Scenario: The module's public surface is exact
+    Given acezero/agents/prompt_sections.py parsed with ast
+    Then every import is from the standard library and none is from acezero
+    And its top-level function, class and assigned names not starting with "_" are exactly {"SECTION_HEADERS", "prompt_sections"}
+    And prompt_sections has exactly one parameter, prompt, positional, annotated str, with no default

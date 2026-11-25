@@ -1,0 +1,37 @@
+FROM python:3.12-slim
+
+# pybullet has no prebuilt wheel for this base image/Python combination, so
+# pip falls back to building its C extension from source -- needs a
+# compiler. Purged after the build (not needed at runtime, and leaving a
+# compiler in a sandboxed execution image is an avoidable attack-surface
+# increase for what only ever runs untrusted, LLM-generated Python). bandit
+# is the same static scanner every other harness runs as defense-in-depth
+# against generated code (see podman_runner.py). pytest/pytest-timeout
+# (same pins as acezero/harness/Containerfile) added for an external
+# evaluator's peg_in_hole_task -- this image previously only ever ran
+# simulation_runner.py directly (SimulationPod's own flow bypasses pytest
+# entirely), never the pytest-based render_harness()/test_eval() convention
+# every other task_runner task uses; confirmed missing live (a real
+# PodmanRunner.send_pulse() against this image failed with
+# "No module named pytest" before this was added).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential \
+    && pip install --no-cache-dir pybullet==3.2.7 bandit==1.9.4 pytest==9.0.3 pytest-timeout==2.4.0 \
+    && apt-get purge -y --auto-remove build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Trusted framework code baked into the image at build time -- this is
+# ACE's own oracle logic (simulation_runner.py and its direct dependencies),
+# not the untrusted controller script, which arrives per-pulse via the
+# read-only /workspace bind mount (see SimulationPodmanRunner.send_pulse).
+# These COPY paths are package-relative: `ace setup --simulation`
+# (acezero/agents/harness_images.py) builds from a context holding the
+# harness files plus exactly the acezero/ sources listed here.
+WORKDIR /opt/ace_sim
+COPY acezero/__init__.py acezero/__init__.py
+COPY acezero/agents/simulation_runner.py acezero/agents/simulation_runner.py
+COPY acezero/agents/simulation_invariants.py acezero/agents/simulation_invariants.py
+COPY acezero/agents/simulation_scenario.py acezero/agents/simulation_scenario.py
+COPY acezero/agents/simulation_scenarios/ acezero/agents/simulation_scenarios/
+
+RUN mkdir -p /workspace
