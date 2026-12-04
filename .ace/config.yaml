@@ -1,0 +1,31 @@
+# How `ace tdd` builds ACEZero's own code from this checkout. Each key is
+# described in acezero/cli/config.py.
+
+# Stage the real package tree (acezero.* imports) rather than a flat
+# namespace, in an image with the third-party packages ACEZero imports.
+sandbox_layout: package
+src_dir: acezero
+sandbox_packages: [sqlalchemy, pydantic-settings, pgvector, httpx, numpy, pyyaml]
+
+# The playbook these builds read from and learn into. Without it, ACE names
+# the playbook after this checkout's directory.
+playbook_id: acezero
+
+# GREEN gets the rules CGR3 picks for the task instead of whole sections,
+# so feedback on a rule reaches the rule that was used.
+cgr3_retrieval: true
+
+# GREEN and REFACTOR change existing modules with SEARCH/REPLACE blocks.
+# Regenerating ACEZero's larger modules whole reflowed code and dropped
+# docstrings the change never touched.
+diff_editing: true
+
+# GREEN states the spec's requirements, the test's assertions and the gaps
+# between them before it writes code (features/cognitive_trace.feature).
+cognitive_trace: true
+
+# Stamped on each .py file a build creates
+# (features/license_header_stamp.feature).
+license_header:
+  - "# SPDX-FileCopyrightText: 2025 Carl Huxley"
+  - "# SPDX-License-Identifier: Apache-2.0"

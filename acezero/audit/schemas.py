@@ -39,6 +39,8 @@ class AuditEventType(str, Enum):  # noqa: UP042 -- str+Enum kept; StrEnum change
 
     # Broker / routing events
     ROUTING_DECISION = "routing_decision"         # A model router picked a model
+    BLIND_EVALUATION = "blind_evaluation"         # Candidate scored without attribution
+    ENSEMBLE_SELECTION = "ensemble_selection"     # Winning candidate revealed post-scoring
     ESCALATION_TRIGGERED = "escalation_triggered" # Repair ceiling hit — retried against a stronger/fallback model
 
     # Multi-module project build

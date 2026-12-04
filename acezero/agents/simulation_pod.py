@@ -92,8 +92,8 @@ class SimulationPod:
         self._oracle = oracle or SimulationOracle(scenario)
         # Optional: mirrors GoLanguagePod's _get_go_bullets() pattern. Without
         # this, playbook bullets a Curator wrote from a previous cycle's
-        # learning have nowhere to re-enter synthesis -- see docs/adr/004
-        # ("no playbook-injection point" gap).
+        # learning have nowhere to re-enter synthesis (the "no
+        # playbook-injection point" gap).
         self._playbook_manager = playbook_manager
         # Optional acezero.retrieval.service.InstitutionalKnowledgeService (CGR3),
         # mirrors WorkerAgent's own retrieval_service.

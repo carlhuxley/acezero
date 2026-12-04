@@ -21,3 +21,9 @@ tests/artifacts/
 
 # Build attempt archives ACE writes next to generated modules
 acezero/**/attempts/
+
+# ACE's per-project state when it builds this repository: run records,
+# build event logs, ingest packages and directives. Only the build
+# settings ship.
+.ace/*
+!.ace/config.yaml
