@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for the LanguagePod protocol (acezero-g1p)."""
+"""Tests for the LanguagePod protocol."""
 from pathlib import Path
 
 from acezero.agents.language_pod import LanguagePod, PhaseResult, PodSpec, TokenUsage

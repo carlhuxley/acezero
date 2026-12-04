@@ -1,4 +1,4 @@
-# Issue #114. Build in two passes:
+# Build in two passes:
 #   Pass 1, the pure module ([R1]-[R6]):
 #   ace tdd --feature features/test_setup_context.feature
 #     --impl acezero/utils/test_setup_context.py
@@ -39,16 +39,16 @@
 #
 # Today (checked 2026-11-15): RED gets one prompt with no tools. It holds
 # the scenario, signature summaries of the modules the build touches
-# (TDDRunHandle.collaborator_context in acezero/cli/factory.py, #83) and the
+# (TDDRunHandle.collaborator_context in acezero/cli/factory.py) and the
 # test file it appends to. It does not see the helpers and fixtures in
-# other test files. In #111 pass 2 (2026-11-14) the new tests/test_config.py
+# other test files. On 2026-11-14 the new tests/test_config.py
 # never saw make_pod (tests/test_python_language_pod.py) or _patch_deps
 # (tests/test_cli_project.py). RED invented doubles such as
 # SimpleNamespace(llm_client=object()); 4 of 5 failures were those doubles,
 # and GREEN added a guard to PythonLanguagePod.__init__ to fit one.
 # A hand-tagged log of build failures has 8 more such cycles.
 #
-# A prototype of these rules on #111 pass 2's five modules, against the
+# A prototype of these rules on that build's five modules, against the
 # spec before its helpers were named, picks within 16,000 characters
 # tests/test_python_language_pod.py, tests/test_project_builder.py and
 # tests/test_cli_project.py (the three it needed) and

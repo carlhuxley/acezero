@@ -1,4 +1,4 @@
-# Issue #112, parts 1 and 2. Part 2 built 4 of 4 (2026-11-15, $0.06; two
+# Parts 1 and 2. Part 2 built 4 of 4 (2026-11-15, $0.06; two
 # already satisfied by the first two builds). Glue and
 # tests/test_spec_lint_wiring.py hand-written; on the 57 features naming
 # an --impl it refused only lesson_memory.feature and lint_feedback.feature,
@@ -86,7 +86,7 @@
 #        pinned_text_refusal are pure. Their only caller is ace tdd's glue
 #        in acezero/cli/main.py (part 2, below).
 #
-# Part 2 (#112): ace tdd runs the lint before any model call. Two more
+# Part 2: ace tdd runs the lint before any model call. Two more
 # pure functions in acezero/utils/spec_lint.py:
 #   [R6] module_for_path(path: str) -> str | None: the dotted module for a
 #        project-relative POSIX path, e.g. "acezero/utils/widget.py" ->
@@ -131,7 +131,7 @@
 # Not in scope: a lint for test-double shapes (the 2026-11-14 tags show
 # the failing specs already pointed at the right test file, so a text check
 # would not have caught them), payload dicts compared with ==, and the
-# other checks listed on #112.
+# other spec-lint checks.
 
 Feature: Find existing tests that pin text a spec changes
   As someone about to run ace tdd on a spec that changes a message

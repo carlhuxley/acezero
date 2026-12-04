@@ -50,7 +50,7 @@ def test_cycle_three_gets_a_fresh_single_file_patch_budget(tmp_path):
 
     assert not first_failure.passed
     assert not second_failure.passed
-    # features/green_no_whole_file.feature: no whole-file fallback (#113 part 2).
+    # features/green_no_whole_file.feature: no whole-file fallback.
     assert escalated_attempt.error.startswith("GREEN_PATCH_ESCALATED:")
     assert worker.generate_patch.call_count == 2
     assert worker.generate_implementation.call_count == 0
@@ -111,7 +111,7 @@ def test_cycle_two_escalates_after_two_unapplied_patches(tmp_path):
     assert first_result.error.startswith("PATCH_APPLY_FAILED:")
     assert second_result.error.startswith("PATCH_APPLY_FAILED:")
     assert worker.generate_patch.call_count == 2
-    # features/green_no_whole_file.feature: no whole-file fallback (#113 part 2).
+    # features/green_no_whole_file.feature: no whole-file fallback.
     assert worker.generate_implementation.call_count == 0
     assert third_result.error.startswith("GREEN_PATCH_ESCALATED:")
 

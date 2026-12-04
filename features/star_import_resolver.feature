@@ -10,8 +10,7 @@
 # stopgap. But nothing removes it afterwards: tests/test_contract_entrypoint.py
 # shipped with both the star import and a later explicit
 # `from ... import scaffold_module`, and the pre-commit ruff hook blocked the
-# commit (F403/F405). sample-backend's tests/test_worker_daemon.py and
-# test_worker_daemon_main.py carry the same line.
+# commit (F403/F405). Other projects' test files carry the same line.
 #
 # resolve_star_import(test_source: str, module_name: str, module_source: str) -> str
 #   Replaces `from <module_name> import *` in test_source with an explicit

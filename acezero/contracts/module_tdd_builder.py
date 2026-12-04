@@ -14,7 +14,7 @@ Flow:
 3. Assemble the complete module
 4. Run the rendered integration tests as final validation, repairing the
    whole module against failures up to `max_repair_attempts` times
-5. If a Reflector + Curator are wired (issue #33), run one LEARN pass over the
+5. If a Reflector + Curator are wired, run one LEARN pass over the
    finished ModuleBuildResult and write delta bullets to the playbook so a
    later module / a re-run starts from those lessons
 """
@@ -138,15 +138,15 @@ class ModuleTDDBuilder:
                 integration tests first run (functions are built in isolation,
                 so integration failures need a fix-it loop that sees them)
             reflector, curator, playbook_manager, playbook_id: wire all four to
-                enable the LEARN pass (issue #33) — prior bullets are fed into
+                enable the LEARN pass — prior bullets are fed into
                 the build prompts and a delta is written back after each module.
-            repair_llm_client: LLM for the whole-module repair loop (issue #40,
-                role-based selection) — defaults to llm_client when not given,
+            repair_llm_client: LLM for the whole-module repair loop (role-based
+                selection) — defaults to llm_client when not given,
                 preserving today's single-model behavior.
             escalation_llm_client, escalation_model_id: when the repair loop
                 exhausts max_repair_attempts still failing, one extra repair
-                attempt is made against this client before giving up (issue
-                #40, repair-ceiling escalation). None (the default) disables
+                attempt is made against this client before giving up
+                (repair-ceiling escalation). None (the default) disables
                 escalation entirely — behavior is identical to today.
         """
         self._llm = llm_client
@@ -156,7 +156,7 @@ class ModuleTDDBuilder:
         self._max_repair_attempts = max_repair_attempts
         self._reflector = reflector
         self._curator = curator
-        # Optional LearnGate (curator_mode "dream"): Curator output is routed
+        # Optional learning gate (from a curator mode plugin): Curator output is routed
         # through it instead of apply_updates directly -- see TDDCycleRunner.
         self._learn_gate = learn_gate
         self._playbook_manager = playbook_manager
@@ -169,7 +169,7 @@ class ModuleTDDBuilder:
 
     def _prior_lessons(self) -> list[str]:
         """Bullet strings from *this project's* playbook to seed the build
-        prompts (#33). Scoped to `self._playbook_id` — `get_bullets()` without
+        prompts. Scoped to `self._playbook_id` — `get_bullets()` without
         an id aggregates across every playbook on disk."""
         if self._playbook_manager is None or not self._playbook_id:
             return []
@@ -197,13 +197,12 @@ class ModuleTDDBuilder:
             dep_modules: already-built upstream module sources
                 ({module_name: code}). Their public symbols are offered to the
                 implementer as concrete imports, made available in the
-                validation sandbox, and guarded against local re-declaration
-                (issue #28).
+                validation sandbox, and guarded against local re-declaration.
             known_project_modules: names of every module already built in
                 this project (not just this module's declared dependencies)
-                -- passed through to validate_module so #53's third-party
+                -- passed through to validate_module so the third-party
                 inference never mistakes an undeclared sibling for a PyPI
-                package to install (issue #53 follow-up).
+                package to install.
 
         Returns:
             ModuleBuildResult with implementation and metrics
@@ -369,7 +368,7 @@ class ModuleTDDBuilder:
                 session_id=session_id,
             )
 
-        # LEARN pass — one reflection over the finished module (#33). Both a
+        # LEARN pass — one reflection over the finished module. Both a
         # clean pass and a repaired/failed module carry reusable signal.
         learned = self._learn(
             contract, module_code, integration_failures,
@@ -390,7 +389,7 @@ class ModuleTDDBuilder:
 
     # ------------------------------------------------------------------
     # Learning loop (Reflector → Curator → playbook write) — mirrors
-    # tdd_cycle_runner._learn, one pass per module (#33).
+    # tdd_cycle_runner._learn, one pass per module.
     # ------------------------------------------------------------------
 
     def _learn(
@@ -434,7 +433,7 @@ class ModuleTDDBuilder:
             else:
                 gate_result = self._learn_gate.apply(curator_output)
                 for reason in gate_result.rejection_reasons:
-                    logger.warning("ModuleTDDBuilder: LearnGate rejected a proposed rule: %s", reason)
+                    logger.warning("ModuleTDDBuilder: the learning gate rejected a proposed rule: %s", reason)
                 applied = list(gate_result.accepted)
             logger.info(
                 "ModuleTDDBuilder: wrote %d bullet(s) to playbook '%s' after building '%s'",
@@ -514,7 +513,7 @@ class ModuleTDDBuilder:
         # into the module (see build_module), so the class body itself
         # cannot be reopened here. The only syntactically valid way to add
         # behaviour to an existing class from a standalone snippet is to
-        # define a plain function and attach it as an attribute (issue #58).
+        # define a plain function and attach it as an attribute.
         if "." in func.name:
             class_name, method_name = func.name.rsplit(".", 1)
             target_intro = (
@@ -572,7 +571,7 @@ class ModuleTDDBuilder:
 4. Standard-library imports are fine (json, pathlib, collections, ...) —
    put them at the top of your output. Prefer the stdlib, but a third-party
    package is fine when the requirement genuinely needs one (e.g. a web
-   framework) — the sandbox installs whatever you import (#53).
+   framework) — the sandbox installs whatever you import.
 5. If you need behaviour from an already-built sibling module listed above,
    import it with the exact line shown — never redefine that function here.
 
@@ -638,8 +637,7 @@ Fix the implementation:
             return stripped
 
         # A dotted function_name (e.g. "Observation.is_success") names a
-        # method attached via "ClassName.method_name = method_name" (issue
-        # #58) -- the line actually defining it is "def method_name(...)",
+        # method attached via "ClassName.method_name = method_name" -- the line actually defining it is "def method_name(...)",
         # never "def ClassName.method_name(...)".
         search_name = function_name.rsplit(".", 1)[-1] if "." in function_name else function_name
 
@@ -672,7 +670,7 @@ Fix the implementation:
             # METHOD of an already-defined class, not a standalone def/class
             # of that exact (invalid, dotted) name -- `def
             # Observation.is_success(...):` is not valid Python and can
-            # never appear in real code (issue #58). The valid form is a
+            # never appear in real code. The valid form is a
             # plain `def is_success(...)` attached with
             # `Observation.is_success = is_success`.
             if "." in func.name:
@@ -710,7 +708,7 @@ Fix the implementation:
         Returns the repaired module source, or None on failure.
 
         llm_client overrides self._repair_llm for this one call -- the
-        repair-ceiling escalation call site (issue #40) uses this to retry
+        repair-ceiling escalation call site uses this to retry
         against a different, presumably stronger, model without mutating any
         instance state.
         """
@@ -771,9 +769,9 @@ Fix the implementation:
             contract: Module contract with integration tests
             module_code: Complete module implementation
             dep_modules: already-built upstream module sources, made available
-                in the sandbox and checked for local re-declaration (issue #28)
+                in the sandbox and checked for local re-declaration
             known_project_modules: every module built so far in this project,
-                for #53's third-party-package inference only (see validate_module)
+                for the third-party-package inference only (see validate_module)
 
         Returns:
             Tuple of (dict mapping test name to pass/fail, list of failure messages)
@@ -784,7 +782,7 @@ Fix the implementation:
             known_project_modules=known_project_modules,
         )
         # Every POST_BUILD_CHECKS message comes first, in list order, so the
-        # repair loop sees them (#118 step 6: a new check is one entry there).
+        # repair loop sees them (a new check is one entry there).
         post_build_failures = [
             message
             for check in POST_BUILD_CHECKS
@@ -855,7 +853,7 @@ def _clean_block(block: str) -> str:
     with stray leading whitespace -- historically handled by stripping every
     line independently. But a field can also be a genuine multi-line
     construct (`try/except`, `for`, `with`) whose indentation is
-    load-bearing; per-line stripping destroys those (issue #37 -- a `try:`
+    load-bearing; per-line stripping destroys those (a `try:`
     ends up directly followed by an unindented statement, a SyntaxError).
 
     Dedent the field as a whole first (preserving relative indentation) and
@@ -907,8 +905,8 @@ def _upstream_symbols(dep_modules: dict[str, str] | None) -> dict[str, str]:
 def dep_import_lines(dep_modules: dict[str, str] | None) -> list[str]:
     """Concrete `from <module> import <symbols>` lines for every upstream
     dependency, so prompts and rendered tests can hand the model exactly the
-    imports it should use instead of reimplementing (issue #28). Public
-    (not leading-underscore) -- #76 reuses this from the iterative path's
+    imports it should use instead of reimplementing. Public
+    (not leading-underscore) -- reused from the iterative path's
     ProjectBuilder too, not just this module's own batch path."""
     by_mod: dict[str, list[str]] = {}
     for sym, mod in _upstream_symbols(dep_modules).items():
@@ -923,14 +921,14 @@ def upstream_method_cheat_sheet(dep_modules: dict[str, str] | None) -> list[str]
     """One line per public method on each already-built dependency's
     classes, e.g. 'DiscoveryTree.attach(parent_id: str, node: Node) ->
     DiscoveryTree' or 'Node.is_root -> bool (property, access without
-    parens)' -- #73: `_upstream_symbols`/`dep_import_lines` already give
+    parens)' -- `_upstream_symbols`/`dep_import_lines` already give
     the model a class's correct top-level import, but nothing about what it
     can actually call once imported, so a dependent module hallucinated
     `from discovery_tree import attach` for a method that only exists as
     `DiscoveryTree.attach`. Reuses `ast_shape.extract_protected_shape`
     (built for the `ProtectedShape` lock) rather than a second AST walk --
     its per-class `MethodShape` already has exact, real signatures. Public
-    (not leading-underscore) -- #76 reuses this from the iterative path's
+    (not leading-underscore) -- reused from the iterative path's
     ProjectBuilder too, not just this module's own batch path."""
     lines: list[str] = []
     for src in (dep_modules or {}).values():
@@ -985,8 +983,8 @@ def _module_scope_defs(tree: ast.Module) -> list[str]:
 def _redeclared_upstream(module_code: str, upstream: dict[str, str]) -> list[str]:
     """Messages for any module-scope `def`/`class` in `module_code` that shadows
     a symbol an upstream dependency already provides — the module should import
-    it, not carry a duplicate (issue #28). Catches definitions guarded by
-    `try/except ImportError` and other compound statements (issue #30)."""
+    it, not carry a duplicate. Catches definitions guarded by
+    `try/except ImportError` and other compound statements."""
     if not upstream:
         return []
     try:
@@ -1013,7 +1011,7 @@ def _redeclared_upstream_check(
 ) -> list[str]:
     """A downstream module that re-defines an upstream symbol still passes a
     flat-workspace test run -- flag it as a failure so the repair loop
-    replaces the duplicate with an import (issue #28)."""
+    replaces the duplicate with an import."""
     upstream = _upstream_symbols(dep_modules)
     return _redeclared_upstream(module_code, upstream)
 
@@ -1024,7 +1022,7 @@ def _module_shape_check(
     dep_modules: dict[str, str] | None,
     entry: bool,
 ) -> list[str]:
-    """Issue #115: names the module never binds, and a missing main block
+    """Names the module never binds, and a missing main block
     in the entry module, fail the run like redeclared upstream symbols do."""
     return module_check_failures(module_code, entry=entry)
 
@@ -1121,11 +1119,11 @@ def render_integration_tests(
     file: `import <module_name> as _module`, an autouse fixture that resets the
     module's state before each test, and one `def test_*()` per integration
     test whose setup/steps/assertion have bare module names rewritten to
-    `_module.<name>` so they act on the live module (#25).
+    `_module.<name>` so they act on the live module.
 
     `dep_modules` ({module_name: source}) are the already-built upstream
     dependencies: their public symbols are imported at the top of the file so a
-    test step that calls one resolves (issue #28).
+    test step that calls one resolves.
     """
     module_names = {f.name for f in contract.functions}
     module_names |= set(_shared_state_names(contract.shared_state))

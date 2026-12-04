@@ -15,20 +15,15 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from acezero.agents.gherkin_feature_bridge import GherkinFeatureBridge
 from acezero.agents.iterative_tdd_runner import IterativeResult, IterativeTDDRunner
 from acezero.agents.podman_orchestrator import PodmanOrchestrator
 from acezero.cli.config import ProjectConfig
 from acezero.config.settings import settings
+from acezero.plugins import ModelRoutingDecision
 from acezero.utils.build_paths import test_file_for
 from acezero.utils.llm_client import LLMClient
-
-if TYPE_CHECKING:
-    # The model router (acezero.broker) is optional; core imports it only
-    # when candidate_models needs routing (_route_llm).
-    from acezero.broker.model_router import ModelRoutingDecision
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +33,7 @@ logger = logging.getLogger(__name__)
 _MAX_GREEN_ATTEMPTS = 3
 
 # Characters of rendered collaborator signatures handed to every RED/GREEN
-# prompt (#83). Lower-priority modules that would overflow it are dropped.
+# prompt. Lower-priority modules that would overflow it are dropped.
 _COLLABORATOR_CONTEXT_BUDGET = 16_000
 
 
@@ -50,12 +45,12 @@ class TDDRunHandle:
     orchestrator: PodmanOrchestrator
     test_dir: Path
     src_dir: Path
-    # Set when config.candidate_models had 2+ entries and the AdaptiveBroker
+    # Set when config.candidate_models had 2+ entries and the model router
     # picked which one runs this build; None when a single fixed model is used.
     routing: ModelRoutingDecision | None = None
     # `ace tdd --impl`: overrides <src_dir>/<stem>.py as the build target.
     impl_file: Path | None = None
-    # Used to resolve collaborator modules for the RED prompt (#83).
+    # Used to resolve collaborator modules for the RED prompt.
     project_root: Path | None = None
     edit_files: tuple[Path, ...] = ()
     package_layout: bool = False
@@ -92,7 +87,7 @@ class TDDRunHandle:
         )
 
     def collaborator_context(self, feature_text: str, impl_file: Path) -> str | None:
-        """#83: real constructor/field/method shapes of every project module
+        """Real constructor/field/method shapes of every project module
         the build touches -- the target, the --edit files, their
         project-local imports, and modules named in the .feature's own
         import lines -- so RED builds collaborator fixtures from the real
@@ -261,7 +256,7 @@ def build_agent(
          and attribution
       2. config.model_ladder  — chosen per cycle and climbed within it
          (features/per_cycle_model_routing.feature)
-      3. config.candidate_models  — used directly if one, AdaptiveBroker routing if 2+
+      3. config.candidate_models  — used directly if one, model router plugin if 2+
       4. ACE's settings default (.env)
 
     The playbook_id comes from config, scoping learned patterns to this project.
@@ -274,7 +269,7 @@ def build_agent(
 
     config.diff_editing (.ace/config.yaml `diff_editing: true`, or `ace tdd
     --diff-editing`) turns on PythonLanguagePod's opt-in SEARCH/REPLACE-block
-    GREEN patching (#55) instead of always regenerating the whole file --
+    GREEN patching instead of always regenerating the whole file --
     default False, unchanged whole-file-regeneration behavior.
     """
     from acezero.agents.cycle_router import CycleRouter, audit_stats_fn
@@ -339,7 +334,7 @@ def build_agent(
     playbook_manager = PlaybookManager()
     # features/seed_playbook.feature: a new playbook starts from the seed.
     open_playbook(playbook_manager, config.playbook_id)
-    # #98: without CGR3 no bullet gets feedback, so eviction would be blind
+    # without CGR3 no bullet gets feedback, so eviction would be blind
     playbook_manager.evict_when_full = config.cgr3_retrieval
     playbook_manager.audit_client = audit_client
 
@@ -347,7 +342,7 @@ def build_agent(
     # prompts reference relevant functions without pasting whole files.
     context_map = ContextMapBuilder().build(sorted(config.src_dir.rglob("*.py")))
 
-    # #66: opt-in CGR3 retrieval instead of WorkerAgent dumping every
+    # opt-in CGR3 retrieval instead of WorkerAgent dumping every
     # strategies_and_hard_rules bullet into every prompt unconditionally.
     retrieval_service = None
     if config.cgr3_retrieval:
@@ -404,7 +399,7 @@ def build_agent(
         task_type="python",
         extra_target_files=config.edit_files,
         learn_gate=learn_gate,
-        # #95: per-bullet feedback only means something when CGR3 selected them
+        # per-bullet feedback only means something when CGR3 selected them
         tag_retrieved_bullets=config.cgr3_retrieval,
         cycle_router=cycle_router,
     )
@@ -423,39 +418,21 @@ def build_agent(
 
 
 def build_learn_gate(config: ProjectConfig, curator, playbook_manager, audit_client):
-    """LearnGate for config.curator_mode "dream", else None (the LEARN phase
-    keeps calling Curator.apply_updates directly).
-
-    config.dream_engine "uplift" is the built-in UpliftProxyEngine (#79),
-    judging against this run's playbook with the Curator's own LLM. Anything
-    else is loaded as "package.module:attr", a zero-arg factory, so ACE
-    never imports an external engine itself. Either way the engine is
-    handed the audit client's own SQLite file as the history to evaluate.
-    """
-    if config.curator_mode != "dream":
+    """Return the registered curator-mode factory result, or None for standard mode."""
+    if config.curator_mode == "standard":
         return None
-    import importlib
 
-    from acezero.audit.schemas import AuditEventType
-    from acezero.core.curator.dream_curator import DreamCurator
-    from acezero.core.curator.learn_gate import LearnGate
+    from acezero import plugins
 
-    if config.dream_engine == "uplift":
-        from acezero.core.curator.uplift_engine import UpliftProxyEngine
-
-        engine = UpliftProxyEngine(
-            playbook_manager, config.playbook_id, judge_client=curator.llm_client,
+    registered_modes = plugins.curator_modes()
+    curator_mode = config.curator_mode
+    if curator_mode not in registered_modes:
+        valid = ("standard", *registered_modes)
+        raise ValueError(
+            f"curator_mode must be one of {valid}, got {curator_mode!r}"
         )
-    else:
-        module_name, _, attr = config.dream_engine.partition(":")
-        engine = getattr(importlib.import_module(module_name), attr)()
-    audit_db_path = audit_client.database_url.removeprefix("sqlite:///")
-    dream_curator = DreamCurator(playbook_manager, engine, audit_db_path, config.playbook_id)
-    return LearnGate(
-        curator, config.playbook_id, curator_mode="dream",
-        dream_curator=dream_curator, audit_client=audit_client,
-        rejected_event_type=AuditEventType.RULE_REJECTED,
-    )
+    factory = registered_modes[curator_mode]
+    return factory(config, curator, playbook_manager, audit_client)
 
 
 # Mirrors the Literal in acezero/config/settings.py::Settings.default_llm_provider.
@@ -504,34 +481,37 @@ def _model_id(llm_client) -> str:
 
 
 def _route_llm(config: ProjectConfig, audit_client) -> ModelRoutingDecision | None:
-    """Route this run to one of config.candidate_models via the AdaptiveBroker.
+    """Route this run to one of config.candidate_models via the model router plugin.
 
     Returns None (caller uses the ACE default model) when no candidates are
     configured; a single candidate is selected as-is. Emits a ROUTING_DECISION
     audit event so the choice is visible in the trail, consistent with the
     broker's "humans see everything" design.
 
-    The broker is optional and imported only here. Without it,
+    The router is optional and looked up only here. Without it,
     one candidate returns None (the caller uses that candidate directly) and
     two or more raise ValueError: choosing between them needs the router.
     """
-    if not config.candidate_models:
+    candidates = list(config.candidate_models)
+    if not candidates:
         return None
-    try:
-        from acezero.broker.model_router import route_model
-    except ImportError:
-        if len(config.candidate_models) == 1:
+
+    from acezero import plugins
+
+    router = plugins.model_router()
+    if router is None:
+        if len(candidates) == 1:
             return None
         raise ValueError(
-            f"candidate_models lists {len(config.candidate_models)} models; list one, "
+            f"candidate_models lists {len(candidates)} models; list one, "
             "name one with --model, or use model_ladder"
-        ) from None
+        )
 
     from acezero.audit.local_client import default_local_audit_url
     from acezero.audit.schemas import AuditEventType
 
-    decision = route_model(
-        config.candidate_models,
+    decision = router.route(
+        candidates,
         task_type="python",
         audit_database_url=default_local_audit_url(),
     )

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for playbook bullet content screening (acezero-z51)."""
+"""Tests for playbook bullet content screening."""
 import pytest
 
 from acezero.playbook.content_safety import (

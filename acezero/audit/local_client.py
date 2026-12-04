@@ -5,7 +5,7 @@
 
 This client writes directly to a local SQLite database instead of
 going through HTTP. Use this for local development when you don't
-have a full audit service running.
+have a separate audit service running.
 
 Usage:
     from acezero.audit.local_client import get_local_audit_client
@@ -37,7 +37,7 @@ def default_local_audit_url() -> str:
 
     A non-blank AUDIT_DATABASE_URL overrides it (tests/conftest.py points
     every test at a tmp_path DB this way). Single source of truth for the path, shared by LocalAuditClient (writes)
-    and the broker's read-only PerformanceAggregator path.
+    and read-only readers of the audit history (such as a model router).
     """
     override = os.environ.get("AUDIT_DATABASE_URL")
     if override is not None and override.strip():
@@ -81,7 +81,7 @@ class LocalAuditClient:
     def database_url(self) -> str:
         """The audit database this client writes to.
 
-        Exposed (read-only) so the broker's PerformanceAggregator can open its
+        Exposed (read-only) so a reader of the audit history can open its
         own read connection against the same store without the client leaking
         its write-capable AuditStore.
         """

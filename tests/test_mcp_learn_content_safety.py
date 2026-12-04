@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for content-safety wiring in acezero/mcp/tools.py::_handle_learn
-(acezero-z51).
+"""Tests for content-safety wiring in acezero/mcp/tools.py::_handle_learn.
 
 ACETools() defaults to a LocalAuditClient writing to the real project's
 .local/audit.db -- tests here always override tools._audit with a tmp_path-

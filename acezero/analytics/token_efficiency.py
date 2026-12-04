@@ -4,8 +4,6 @@
 """
 TokenEfficiencyReporter — aggregates TokenUsage data from LanguagePods and
 computes per-cycle token efficiency scores with optional cross-language comparison.
-
-See acezero-k8t for acceptance criteria.
 """
 from __future__ import annotations
 

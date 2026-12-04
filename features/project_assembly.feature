@@ -1,4 +1,4 @@
-# Issue #118, step 3 of splitting acezero/cli/project_builder.py (see
+# Step 3 of splitting acezero/cli/project_builder.py (see
 # the project builder's behaviour spec, rule "Assembly testing
 # and entry-module checks"). Build in two passes:
 #   Pass 1, the new module ([R1]-[R7]):
@@ -39,7 +39,7 @@
 #   saying why; restored by hand.
 #
 # The whole-project test run that ace project does after its modules are
-# built (assembly), and the script check for the entry module (#115), move
+# built (assembly), and the script check for the entry module, move
 # to their own module, unchanged.
 #
 # Today (checked 2026-11-16 at an earlier commit): acezero/cli/project_builder.py

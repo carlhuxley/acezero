@@ -134,7 +134,8 @@ class PolyglotTDDRunner:
         """Parse a Gherkin .feature file and run the polyglot TDD loop.
 
         The feature is what the author asked for, so it is skipped only when
-        an existing test is a certain duplicate (#99, same rule as #87).
+        an existing test is a certain duplicate (the same rule as
+        IterativeTDDRunner's Gherkin mode).
         """
         from acezero.agents.gherkin_feature_bridge import GherkinFeatureBridge
         spec = GherkinFeatureBridge.parse(Path(feature_path))
@@ -252,7 +253,7 @@ class PolyglotTDDRunner:
         Static AST scan only (existing_tests_from_file never executes the
         file) -- returns a skipped result without ever pulsing into the
         sandbox if redundant, same as IterativeTDDRunner's pre-check.
-        exact_only (run_from_feature, #99): skip only on a certain duplicate
+        exact_only (run_from_feature): skip only on a certain duplicate
         (confidence 1.0, an existing test of the same name), not the
         checker's word-overlap guess.
         """

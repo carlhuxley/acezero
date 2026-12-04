@@ -1,9 +1,9 @@
 # Built via `ace tdd --impl acezero/utils/collaborator_summary.py` in the package
-# sandbox layout (#83). Real failure this addresses: building
+# sandbox layout. Real failure this addresses: building
 # tdd_cycle_runner.py, RED wrote fixtures that built DeltaBullet without its
 # required `section` field and mis-shaped PhaseResult, because the RED prompt
 # carries no API shapes for the collaborators a test must construct. The
-# existing #76 cheat sheet (module_tdd_builder.upstream_method_cheat_sheet)
+# existing cheat sheet (module_tdd_builder.upstream_method_cheat_sheet)
 # skips `_`-prefixed methods (so no __init__) and never prints class fields.
 #
 # New module acezero/utils/collaborator_summary.py, standard library only

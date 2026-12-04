@@ -49,13 +49,13 @@ from acezero.utils.pytest_digest import failure_digest
 logger = logging.getLogger(__name__)
 
 # Fallback actor_id when no model_id is supplied (e.g. older callers/tests).
-# PerformanceAggregator groups metrics BY actor_id, so every real caller
+# A model router groups metrics BY actor_id, so every real caller
 # should pass a model_id that actually identifies the LLM in use --
 # otherwise every agent/model routed through this runner collapses into one
-# indistinguishable bucket and AdaptiveBroker has nothing to route between.
+# indistinguishable bucket and the router has nothing to route between.
 _ACTOR_ID = "tdd-agent-cycle-runner"
 
-# PythonLanguagePod's verdict on a RED test broken in its own setup (#82).
+# PythonLanguagePod's verdict on a RED test broken in its own setup.
 _RED_INVALID_PREFIX = "RED_INVALID:"
 
 # GREEN's stand-in result when RED's test already passes: the scenario's
@@ -125,7 +125,7 @@ def attempt_error(result: PhaseResult) -> dict | None:
 def _refactor_failure(result: PhaseResult) -> str:
     """Why REFACTOR failed, for the log and the Reflector. A refactor that
     broke the tests comes back with the pytest output and error=None; the
-    bare "REFACTOR phase failed" left nothing to diagnose (#101)."""
+    bare "REFACTOR phase failed" left nothing to diagnose."""
     if result.error:
         return result.error
     output = (result.output or "").strip()
@@ -230,7 +230,7 @@ class TDDCycleRunner:
                            which is never retried. Security/policy aborts are
                            never retried either.
       escalation_llm_client, escalation_model_id — repair-ceiling escalation
-                           (#40, extended from the batch path/ModuleTDDBuilder
+                           (extended from the batch path/ModuleTDDBuilder
                            to here): one extra GREEN attempt against this
                            stronger model after max_green_attempts is
                            exhausted. None (the default) disables it entirely.
@@ -277,15 +277,15 @@ class TDDCycleRunner:
         missing = [ref for ref in self._attempt_plan if ref not in self._plan_clients]
         if missing:
             raise ValueError(f"attempt_plan models without a client: {sorted(set(missing))}")
-        # #95: record helpful/harmful feedback for the bullets GREEN used.
+        # record helpful/harmful feedback for the bullets GREEN used.
         # Only the caller knows whether retrieval was selective (CGR3) -- with
         # the default whole-section dump, every bullet would get the same tag
         # every cycle, which says nothing about any one bullet and would mark
-        # the whole section proven (un-evictable, #92) after one success.
+        # the whole section proven (un-evictable) after one success.
         self._tag_retrieved_bullets = tag_retrieved_bullets
-        # Optional LearnGate (an optional package): when set,
-        # Curator output is routed through it (curator_mode "dream" gates
-        # each rule through DreamCurator) instead of apply_updates directly.
+        # Optional learning gate (from a curator mode plugin): when set,
+        # Curator output is routed through it instead of apply_updates
+        # directly.
         self._learn_gate = learn_gate
         self._max_green_attempts = max_green_attempts
         self._experiment_logger = experiment_logger
@@ -296,7 +296,7 @@ class TDDCycleRunner:
         self._audit_scenario = None
         self._audit_cycle = None
         self._max_red_attempts = max_red_attempts
-        # Repair-ceiling escalation (#40): None (the default) disables it
+        # Repair-ceiling escalation: None (the default) disables it
         # entirely, identical to today's behavior.
         self._escalation_llm_client = escalation_llm_client
         self._escalation_model_id = escalation_model_id
@@ -307,7 +307,7 @@ class TDDCycleRunner:
         self._team_id = team_id
         # Real model/agent identity (e.g. "openrouter/deepseek/deepseek-v4"
         # or "claude-cli"), used as the audit actor_id so
-        # PerformanceAggregator.get_all_agent_metrics() can distinguish
+        # a model router reading the audit history can distinguish
         # agents instead of collapsing everything into the fallback
         # _ACTOR_ID bucket.
         self._model_id = model_id or _ACTOR_ID
@@ -375,7 +375,7 @@ class TDDCycleRunner:
         later send_pulse() call on this thread outside any _run_phase()
         (if one ever existed) doesn't inherit a stale phase tag.
 
-        With an event log and a spec (#128, features/cycle_events.feature),
+        With an event log and a spec (features/cycle_events.feature),
         each call is also written to the build event log: phase_start and
         phase_end with the attempt number and the model calls it made, then
         GREEN's retrieved bullet ids, RED's new test code, a diff of each
@@ -584,7 +584,7 @@ class TDDCycleRunner:
         # fence, a stray non-ASCII character breaking the parser) worth one
         # retry before giving up -- GREEN already gets this treatment.
         # Snapshot before RED so a failed cycle can put the test file back
-        # (#82): GREEN may only change the implementation, so a RED test it
+        #: GREEN may only change the implementation, so a RED test it
         # can't pass would otherwise fail every later cycle's GREEN too.
         pre_red_test = spec.test_file.read_text() if spec.test_file.exists() else None
         red_result = self._run_phase(
@@ -686,7 +686,7 @@ class TDDCycleRunner:
             else:
                 error_feedback = green_result.output or green_result.error or ""
 
-        # Repair-ceiling escalation (#40), extended from the batch path to
+        # Repair-ceiling escalation, extended from the batch path to
         # here: exactly one extra attempt against a stronger model, only
         # once the normal retry budget above is exhausted, only if one was
         # configured, never for an abort (matches the loop's own break
@@ -805,7 +805,7 @@ class TDDCycleRunner:
 
         # Drain before this cycle's proposals go through the gate: the
         # reasons queued by EARLIER cycles reach this Reflector once, and
-        # this cycle's own rejections wait for the next (fresh) runner (#79).
+        # this cycle's own rejections wait for the next (fresh) runner.
         previous_rejections = (
             self._learn_gate.drain_rejections() if self._learn_gate is not None else ()
         )
@@ -907,7 +907,7 @@ class TDDCycleRunner:
             return []
 
     def _record_bullet_feedback(self, green_result: PhaseResult) -> None:
-        """#95: tag the bullets behind this cycle's final GREEN attempt.
+        """Tag the bullets behind this cycle's final GREEN attempt.
 
         helpful if GREEN passed; harmful only if GREEN actually ran the tests
         and they failed (output non-empty). A GREEN that never reached the
@@ -934,10 +934,10 @@ class TDDCycleRunner:
                 logger.debug(f"TDDCycleRunner: no feedback recorded for {bullet_id}: {exc}")
 
     def _apply_curated(self, curator_output) -> list:
-        """Commit Curator output, through the LearnGate when one is wired.
+        """Commit Curator output, through the learning gate when one is wired.
         Returns the delta bullets the playbook actually added, not every
         proposal: apply_delta skips redundant ones and ones a full section
-        has no room for (#93)."""
+        has no room for."""
         if self._learn_gate is None:
             applied_ids = self._curator.apply_updates(self._playbook_id, curator_output)
             return applied_deltas(
@@ -946,14 +946,14 @@ class TDDCycleRunner:
             )
         gate_result = self._learn_gate.apply(curator_output)
         for reason in gate_result.rejection_reasons:
-            logger.warning(f"TDDCycleRunner: LearnGate rejected a proposed rule: {reason}")
+            logger.warning(f"TDDCycleRunner: the learning gate rejected a proposed rule: {reason}")
         return list(gate_result.accepted)
 
     def _persist_reflection(
         self, spec: PodSpec, result: CycleResult, reflector_output, curator_output,
     ) -> Path | None:
         """Persist Reflector's diagnosis + Curator's delta bullets to a
-        sibling JSON file keyed by attempt identity (#46) -- previously
+        sibling JSON file keyed by attempt identity -- previously
         produced fresh every cycle, used once to write the playbook, and
         then discarded, with no way to look back at *why* an attempt
         succeeded/failed after the fact.
@@ -1030,7 +1030,7 @@ class TDDCycleRunner:
     ) -> None:
         # cost_usd is only what the provider reported (None when no call
         # reported one), never estimated: there is no pricing table, and
-        # PerformanceAggregator/AdaptiveBroker never route on fabricated
+        # a model router never routes on fabricated
         # numbers (features/build_cost.feature). quality_score and complexity
         # are still omitted.
         payload = {
@@ -1045,11 +1045,11 @@ class TDDCycleRunner:
             # correlates against retrieved_bullet_ids for causal uplift.
             "green_attempts": result.green_attempts,
             "retrieved_bullet_ids": result.green_result.retrieved_bullet_ids or [],
-            # #98: False when GREEN got the whole section (no CGR3), so
+            # False when GREEN got the whole section (no CGR3), so
             # retrieved_bullet_ids is not a selection; uplift skips the cycle.
             "attributed": self._tag_retrieved_bullets,
             # Which scenario's test this cycle ran, for the uplift engine's
-            # per-test regressions (#79). A Gherkin scenario name is stable
+            # per-test regressions. A Gherkin scenario name is stable
             # across reruns; a generated test function's name, or the
             # planner's increment description, is not.
             "test_id": _test_id(spec),

@@ -239,7 +239,7 @@ class TestParityWithSandboxedCLIEngine:
 
 
 class TestCGR3Wiring:
-    """acezero#67: build_feature never wired playbook_manager or
+    """build_feature never wired playbook_manager or
     retrieval_service into build_pod_kwargs() at all before this."""
 
     def test_playbook_manager_always_passed_to_build_pod_kwargs(self, tools, stub_runner_cls, tmp_path):
@@ -303,8 +303,8 @@ class TestPolyglotPodBuilderContextMap:
         assert "add" in names
 
 
-class TestAdaptiveBrokerRouting:
-    """build_feature routes among args['models'] via the AdaptiveBroker."""
+class TestModelRouting:
+    """build_feature routes among args['models'] via the model router plugin."""
 
     def test_no_models_arg_means_no_routing(self, tools, stub_runner_cls, stub_pod_kwargs, tmp_path):
         stub_runner_cls.return_value.run.return_value = _fake_polyglot_result("python")

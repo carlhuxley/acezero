@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""`ace project`'s builder settings as one frozen object (#118 step 5), so a
+"""`ace project`'s builder settings as one frozen object, so a
 new setting is one field here instead of one more keyword through
 cmd_project, ProjectBuilder and its callers. The role properties keep
-ProjectBuilder's fallbacks (issue #40): the worker defaults to the
+ProjectBuilder's fallbacks: the worker defaults to the
 architect-tier client, repair to the worker; escalation has none."""
 
 from dataclasses import dataclass

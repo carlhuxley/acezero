@@ -45,11 +45,11 @@ class ModuleSpec:
     """One module in a project plan. `name` becomes `<name>.py` /
     `test_<name>.py`; `description` is the requirement handed to
     `ModuleArchitect`. `contract_yaml`, when set (only via
-    `ProjectPlan.from_spec_dir`, issue #57 follow-up), is the raw text of
+    `ProjectPlan.from_spec_dir`), is the raw text of
     this module's formal `.contract.yml` -- passed to `ModuleArchitect` as
     the authoritative interface instead of letting it re-derive the
     module's shape from `description` alone. `feature_path`, when set
-    (also only via `from_spec_dir`, issue #59), routes this module through
+    (also only via `from_spec_dir`), routes this module through
     `IterativeTDDRunner` (one Gherkin scenario per RED/GREEN/REFACTOR
     cycle) instead of `ModuleTDDBuilder`'s one-shot batch contract
     synthesis -- see ProjectBuilder._build_module for the branch point."""
@@ -131,11 +131,11 @@ class ProjectPlan:
         """Build a plan directly from a structured spec directory --
         `contracts/<module>.contract.yml` per module, each stating its own
         `depends_on` -- bypassing ProjectArchitect's LLM decomposition
-        entirely (issue #57). Each module's raw contract text is also
+        entirely. Each module's raw contract text is also
         carried on its `ModuleSpec.contract_yaml`, so `ProjectBuilder`
         passes the full formal interface -- exact class/method names,
         signatures, formulas, invariants -- to `ModuleArchitect` instead of
-        the one-line `description` alone (issue #57 follow-up).
+        the one-line `description` alone.
 
         Raises ProjectPlanError on any malformed input -- same exception
         type as the LLM path, so callers handle both identically.
@@ -190,7 +190,7 @@ def _try_parse_contract_document(path: Path, raw_text: str) -> ContractDocument 
 
 
 def _iterative_feature_path(features_dir: Path, module_name: str) -> Path | None:
-    """Issue #59's routing signal: a companion `<module_name>.feature` file
+    """The routing signal: a companion `<module_name>.feature` file
     with 2+ scenarios means this module is algorithmic/stateful enough that
     it should be discovered incrementally (IterativeTDDRunner, one scenario
     per RED/GREEN/REFACTOR cycle) rather than committed to a full pre-
@@ -243,7 +243,7 @@ _PROMPT = """Project spec:
 
 Break it into modules with build-order dependencies."""
 
-# #101: in an existing repo the architect sees what is already there, so a
+# in an existing repo the architect sees what is already there, so a
 # plan can reuse or extend modules instead of re-creating them.
 _REPO_MAP_HEADING = "Existing code in this repository (structure only, bodies elided):"
 
@@ -331,7 +331,7 @@ class ProjectArchitect:
     def _repo_map(self, spec: str = "") -> str:
         """RepoMap of the project's source, "" for a greenfield project. There
         is no build target to fan out from, so every module is a focus module.
-        The most spec-relevant files are listed first (#102) so they are
+        The most spec-relevant files are listed first so they are
         prioritized in the repo-map budget."""
         if self._project_root is None:
             return ""

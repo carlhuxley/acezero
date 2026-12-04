@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Split a worker prompt into named, sized sections (#128 pass 2d), so
+"""Split a worker prompt into named, sized sections, so
 ace watch can show what each model call was given and how big each part
 was. The headers are the ones WorkerAgent's prompt builders write today
 (features/prompt_sections.feature)."""

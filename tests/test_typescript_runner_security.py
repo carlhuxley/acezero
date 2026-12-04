@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for TypeScriptRunner's static security scan (acezero-85u).
+"""Tests for TypeScriptRunner's static security scan.
 
 Integration tests only — no unit-mockable seam for the eslint subprocess call,
 and no TS-runner test file existed before this (the harness was previously
@@ -142,7 +142,7 @@ def test_orchestrator_pulse_allows_safe_code(ts_runner):
 
 @skip_no_podman
 def test_send_pulse_broadcasts_incremental_chunk_events(ts_runner):
-    # End-to-end proof (issue #77) that _run_streaming's chunk broadcasts
+    # End-to-end proof that _run_streaming's chunk broadcasts
     # reach through a REAL podman exec'd vitest/eslint subprocess.
     set_current_phase("GREEN")
     try:

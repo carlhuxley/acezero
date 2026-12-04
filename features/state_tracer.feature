@@ -90,7 +90,7 @@
 # Not here:
 # - Generated tests using trace_state, or the RED/GREEN prompts telling
 #   the model about it: a later spec, once the fixture exists.
-# - Target projects (sample-backend): the fixture lives in this repo's
+# - Target projects: the fixture lives in this repo's
 #   tests/conftest.py. Sharing it is a later step.
 # - Memory: CPython 3.12 builds the whole frame.f_locals dict when it is
 #   read. check_state reads only the requested names from it and keeps no

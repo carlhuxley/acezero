@@ -3,7 +3,7 @@
 #           --impl acezero/contracts/module_contract_scaffold.py \
 #           --edit acezero/contracts/module_contract_schema.py
 #
-# Real failure this addresses: in sample-backend, getting a module's
+# Real failure this addresses: in a project ACE builds, getting a module's
 # `if __name__ == "__main__": main()` guard took two `ace tdd` runs, a
 # hand-written ast-parsing scenario and three failed GREEN attempts (the
 # generated test read tests/src/worker_daemon.py). The guard is fixed

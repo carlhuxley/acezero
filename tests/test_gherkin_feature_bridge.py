@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for GherkinFeatureBridge and PolyglotTDDRunner.run_from_feature (acezero-0tt)."""
+"""Tests for GherkinFeatureBridge and PolyglotTDDRunner.run_from_feature."""
 from pathlib import Path
 from unittest.mock import MagicMock
 

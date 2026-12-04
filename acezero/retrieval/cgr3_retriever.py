@@ -138,7 +138,7 @@ class ContextGraphRetriever:
 
         # ===== RETRIEVE =====
         # Bullets carry embeddings; without one for the query too, scoring
-        # silently falls back to keyword overlap (#100).
+        # silently falls back to keyword overlap.
         if query_embedding is None:
             query_embedding = self._embed_query(query)
         candidates = self.base_retriever.retrieve(

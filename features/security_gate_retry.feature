@@ -1,4 +1,4 @@
-# Issue #141: a security-gate finding is retried like a test failure, with
+# a security-gate finding is retried like a test failure, with
 # the finding fed back to the model. Two parts, each built on its own:
 #   Part 1, the sandbox ([R1]-[R4]):
 #   ace tdd --feature features/security_gate_retry.feature
@@ -96,8 +96,8 @@
 #
 # Not in scope: ForbiddenImport stays an abort (the import filter is a
 # policy wall; tests/test_hazardous_m2_forbidden_import.py pins it);
-# keeping a failed scenario's RED test (#82 restores it on any GREEN
-# failure); counting security retries in #128 pass 5's metrics;
+# keeping a failed scenario's RED test (it is restored on any GREEN
+# failure); counting security retries in build metrics;
 # SimulationOracle's own "Security gate:" error; contract_driven.py and
 # module_architect.py.
 #

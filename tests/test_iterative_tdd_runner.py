@@ -157,7 +157,7 @@ class TestRedundancyPreCheck:
 
 
 class TestDependencyContextForwarding:
-    """#76: the iterative path previously gave WorkerAgent no dependency-API
+    """The iterative path previously gave WorkerAgent no dependency-API
     information in its prompts at all. ProjectBuilder renders it once per
     module and passes it into run(); it must reach every cycle's PodSpec,
     the same way gherkin_context already does."""
@@ -211,7 +211,7 @@ class TestDependencyContextForwarding:
 
 
 class TestEscalationForwarding:
-    """Repair-ceiling escalation (#40, extended to this path): the two new
+    """Repair-ceiling escalation (extended to this path): the two new
     constructor params must reach the TDDCycleRunner instances this class
     builds internally via self._runner_kwargs."""
 
@@ -231,7 +231,7 @@ class TestEscalationForwarding:
 
 
 class TestExtraTargetFiles:
-    """#64 via `ace tdd --edit`: extra_target_files reach PodSpec only once
+    """Via `ace tdd --edit`: extra_target_files reach PodSpec only once
     the feature's own implementation file exists, since multi-file GREEN
     only patches existing files (no whole-file fallback)."""
 
@@ -273,7 +273,7 @@ class TestExtraTargetFiles:
 
 
 class TestGherkinModeSkipsOnlyCertainDuplicates:
-    """#87: in Gherkin mode a scenario is a behavior the author asked for.
+    """In Gherkin mode a scenario is a behavior the author asked for.
     The checker's word-overlap guess ("add" + one shared subject word, 80%)
     once skipped a real scenario and dropped its behavior from the build."""
 
@@ -300,7 +300,7 @@ class TestGherkinModeSkipsOnlyCertainDuplicates:
         guess = RedundancyPreChecker().check(
             existing_tests_from_file(test_file), ProposedTest(proposed, "adds a discount to the cart"),
         )
-        assert guess.is_redundant and guess.confidence < 1.0  # the #87 false positive
+        assert guess.is_redundant and guess.confidence < 1.0  # the known false positive
 
         pod = _StubPod()
         runner = IterativeTDDRunner(
@@ -348,7 +348,7 @@ class TestGherkinModeSkipsOnlyCertainDuplicates:
 
 
 class TestScenarioNameForwarding:
-    """#79: CYCLE_COMPLETED's test_id must be stable across reruns. In
+    """CYCLE_COMPLETED's test_id must be stable across reruns. In
     Gherkin mode feature_requirement is the planner's LLM-written increment
     description, which changes every run; the scenario name does not."""
 

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#91: frame-based fallback for the RED gate.
+"""Frame-based fallback for the RED gate.
 
 The anchored pattern rules in red_failure_classifier.py only recognise a few
 known construction errors. A test can also break in its own setup in ways
@@ -229,7 +229,7 @@ class TestValidRedsAreKept:
         assert verdict.valid is True
 
     def test_pattern_rules_only_read_the_tests_own_section(self):
-        # Before #91 the pattern rules read to the end of the output, so a
+        # Previously the pattern rules read to the end of the output, so a
         # later test's construction error rejected this valid RED.
         output = _section("test_target_raises", (
             "test_cart.py:19: in test_target_raises\n"
@@ -244,7 +244,7 @@ class TestValidRedsAreKept:
         assert verdict.valid is True
 
     def test_frame_check_needs_the_file_names(self):
-        # The pre-#91 call shape: no file names, so frames can't be placed.
+        # The old call shape: no file names, so frames can't be placed.
         verdict = classify_red_failure(
             NAMEERROR_IN_SETUP, "test_nameerror_in_setup", TARGET_SOURCE,
         )

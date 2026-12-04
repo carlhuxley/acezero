@@ -1,8 +1,8 @@
 # Getting Started with the `ace` CLI
 
-This guide gets you from a fresh clone to ACE building working, tested code
-in your own project, then covers the everyday options. For *what ACE is*,
-see the [README](../README.md).
+This guide gets you from installing ACEZero to it building working, tested
+code in your own project, then covers the everyday options. For *what
+ACEZero is*, see the [README](../README.md).
 
 **The one-sentence model:** you describe behaviour in a Gherkin `.feature`
 file; `ace tdd` writes a failing test for one scenario (RED), writes code
@@ -21,23 +21,25 @@ lessons.
 
 | You need | Why |
 |---|---|
-| Python 3.11+ | ACE itself |
+| Python 3.11+ | ACEZero itself |
 | [Podman](https://podman.io/docs/installation) (rootless) | Every generated test and implementation runs inside a container, never on your host |
 | An LLM | Either the [Claude Code](https://claude.com/claude-code) CLI (`claude`, logged in — no API key needed) **or** an API key / local Ollama (see [§5](#5-choosing-a-model)) |
 
 ### Install
 
+ACEZero isn't on PyPI yet, so install it from a clone:
+
 ```bash
+git clone https://github.com/carlhuxley/acezero.git
 python -m venv .venv
 source .venv/bin/activate
-pip install acezero                   # add [dashboard] for the live TUI, see §6
+pip install -e ./acezero              # add [dashboard] for the live TUI, see §6
 ```
 
-To work from a clone of the repository instead, run `pip install -e .` in
-it. Either way the `ace` command is installed into the virtualenv; the
-examples below assume it's activated.
+The `ace` command is installed into the virtualenv; the examples below
+assume it's activated.
 
-LLM settings go in a `.env` file in ACE's home directory: `~/.acezero/`
+LLM settings go in a `.env` file in ACEZero's home directory: `~/.acezero/`
 for an installed package, the repository root when running from a clone,
 or wherever `ACE_HOME` points. `.env.example` in the repository lists the
 settings. You don't need one if you pass `--model claude-cli`.
@@ -45,7 +47,7 @@ settings. You don't need one if you pass `--model claude-cli`.
 ### Build the sandbox image
 
 `ace tdd` runs everything in `localhost/ace-harness:latest`. Build it once
-(the definition ships with ACE; `ace setup --all` also builds the
+(the definition ships with ACEZero; `ace setup --all` also builds the
 TypeScript, Go and simulation images):
 
 ```bash
@@ -59,12 +61,12 @@ missing image.
 ### Check it works
 
 ```bash
-ace --help          # lists: tdd, project, view, dashboard, learn-from-commit, apply-directive, setup
+ace --help          # lists: tdd, project, report, view, dashboard, watch, learn-from-commit, apply-directive, setup
 podman images | grep ace-harness
 ```
 
-> Playbooks (what ACE has learned) live in `data/playbooks/` and the audit
-> trail in `.local/audit.db`, both under ACE's home directory (see above),
+> Playbooks (what ACEZero has learned) live in `data/playbooks/` and the audit
+> trail in `.local/audit.db`, both under ACEZero's home directory (see above),
 > wherever you run `ace` from. Point it at a project with `--project`, or
 > `cd` into the project and omit the flag.
 
@@ -72,7 +74,7 @@ podman images | grep ace-harness
 
 ## 2. Your first build (about a minute)
 
-**1. Make a project with a feature file.** ACE expects a `features/`
+**1. Make a project with a feature file.** ACEZero expects a `features/`
 directory; `src/` and `tests/` are created if missing.
 
 ```bash
@@ -103,7 +105,7 @@ ace tdd --project ~/hello-ace --model claude-cli/haiku --no-learn
   needed, and Haiku is cheap (drop `/haiku` for the default model). Each call
   starts a new `claude` process, so it is slower than an API provider.
 - `--no-learn` skips the Reflector/Curator pass, which is quicker for a first
-  try. Leave it off for real work; LEARN is how ACE improves.
+  try. Drop it for real work: LEARN is how ACEZero improves.
 
 **3. Read the result.** The `INFO` logging all goes to stderr. Add
 `2>ace.log` to hide it and the summary on stdout looks like this:
@@ -140,29 +142,23 @@ limit resets).
 
 ## 3. Writing feature files that build well
 
-ACE turns the file name into its output paths:
+ACEZero turns the file name into its output paths:
 `features/<stem>.feature` → `src/<stem>.py` + `tests/test_<stem>.py`.
 
 **One scenario = one TDD cycle.** Keep each scenario to one observable
-behaviour with concrete values. `Then the result is "hi-there"` builds far
-more reliably than `Then the output is correct`.
+behaviour with exact values: `Then the result is "hi-there"` builds far
+more reliably than `Then the output is correct`. When a feature uses
+existing code, name its import paths and required fields in a comment at
+the top of the file, since RED can't browse your code.
 
-**Name the real API in a header comment.** RED can't browse your code. When
-a feature has to construct existing classes, write their import paths and
-required fields at the top of the file. ACE also pulls the real signatures
-of modules the feature names (and of the target/`--edit` files) into the
-prompt automatically, but saying it explicitly helps most:
-
-```gherkin
-# Real collaborators (import them by full path):
-#   from acezero.agents.language_pod import PhaseResult, PodSpec
-# PhaseResult(passed: bool, output: str, error: str | None = None) -- passed and output are REQUIRED
-Feature: ...
-```
+[Writing specs that build well](WRITING_SPECS.md) covers the rest: test
+doubles, pinning what must not change, rules (`[R1]` / `@rule-R1`) that
+make sure every requirement gets a test, and the mistakes that most often
+make a build fail.
 
 **Several features in one project.** With no `--feature`, `ace tdd` builds
-every `features/*.feature`, alphabetically or in dependency order if you tag
-them:
+every `features/*.feature`, alphabetically or in dependency order if you
+tag them:
 
 ```gherkin
 @depends_on(task)
@@ -196,7 +192,7 @@ spec into a scratch directory.
 
 ### `ace project`: plan and build a multi-module project from a spec
 
-Write a plain-text spec and ACE's architect LLM splits it into modules with
+Write a plain-text spec and ACEZero's architect LLM splits it into modules with
 dependencies.
 
 ```bash
@@ -226,7 +222,7 @@ ace project todo-spec.md --project ~/todo-app --model claude-cli/haiku
 ace project todo-spec.md --project ~/todo-app --model claude-cli/haiku --resume
 ```
 
-At the end ACE runs the whole test suite as an assembly check and writes
+At the end ACEZero runs the whole test suite as an assembly check and writes
 the dependency graph it actually built to `<project>/.ace/architecture_graph.json`
 and `<project>/docs/ARCHITECTURE_GRAPH.md`.
 
@@ -254,8 +250,12 @@ archived attempt's telemetry and the Reflector's diagnosis, and can render
 a video:
 
 ```bash
-ace view src/attempts/<attempt>.json [--video] [--speed 4]
+ace view src/attempts/<attempt>.json [--video --trust-attempt] [--speed 4]
 ```
+
+Viewing never runs the attempt's code. The video does: it replays the
+model-written controller on your machine, outside the sandbox, so it needs
+`--trust-attempt`.
 
 ---
 
@@ -286,7 +286,9 @@ The model is picked in this order, first match wins:
 ## 6. Per-project configuration: `.ace/config.yaml`
 
 This file is optional and lives in the *target* project. Every key has a
-default.
+default. The example shows the keys most projects use, not every one:
+per-cycle model routing (`model_ladder` and related keys) and
+`repair_model` are left out.
 
 ```yaml
 # Where learned lessons go (default: the project directory's name)
@@ -320,14 +322,14 @@ license_header:
 
 For a package-structured project whose code lives in `mypkg/` and imports
 itself as `mypkg.*`, set `sandbox_layout: package` and `src_dir: mypkg`, and
-list its third-party imports in `sandbox_packages`. That is how ACE builds
+list its third-party imports in `sandbox_packages`. That is how ACEZero builds
 its own modules.
 
 **Optional extras:**
 
 ```bash
-pip install 'acezero[dashboard]'     # ace dashboard / ace tdd --watch
-pip install 'acezero[simulation]'    # SimulationPod + ace view --video
+pip install -e './acezero[dashboard]'     # ace dashboard / ace tdd --watch
+pip install -e './acezero[simulation]'    # SimulationPod + ace view --video
 ```
 
 ---
@@ -358,14 +360,14 @@ build comes back `Incomplete`. Each one has the Reflector's
 | `HALTED: LLM provider quota/session limit` (exit 3) | Wait for the limit to reset and re-run; nothing after the failing call ran |
 | GREEN keeps failing on `ImportError` for a third-party package | Add it to `sandbox_packages:` in `.ace/config.yaml`. The sandbox has no network, so packages are baked into a cached image |
 | `from src.foo import ...` fails inside the sandbox | Set `sandbox_layout: package` |
-| `ForbiddenImport: os` (or similar) | The sandbox's import filter blocks some host-access modules in generated code by design. Keep that code in hand-written glue |
+| `ForbiddenImport: os` (or similar) | The import filter rejects generated code that imports some host-access modules. It steers the model away from them; it isn't the security boundary (the container is). Keep code that needs them in hand-written glue |
 | Output is overwhelming | The logging is on stderr: `ace tdd ... 2>ace.log` leaves just the summary. `ace dashboard` gives a readable live view |
 
 ---
 
 ## Next steps
 
-- **Use ACE from Claude Code:** the MCP server exposes `build_feature`,
+- **Use ACEZero from Claude Code:** the MCP server exposes `build_feature`,
   `build_project`, `get_guidance`, etc. See the README's
   [MCP Server](../README.md#mcp-server-claude-code-integration) section.
 - **How specs become tests:** [`gherkin_driven_unit_tests.md`](gherkin_driven_unit_tests.md)

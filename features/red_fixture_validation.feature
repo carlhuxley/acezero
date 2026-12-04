@@ -1,4 +1,4 @@
-# STATUS (2026-10-17): BUILT BY HAND, LAYERED (#91). Scenarios 1-2 run as a
+# STATUS (2026-10-17): BUILT BY HAND, LAYERED. Scenarios 1-2 run as a
 # fallback in acezero/agents/red_failure_classifier.py: the anchored pattern
 # rules still decide first, and the frame check only classifies
 # failures they don't recognise. It accepts AssertionError, pytest's Failed

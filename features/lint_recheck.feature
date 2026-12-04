@@ -1,6 +1,6 @@
 # 2026-11-17: rule R9 added. A failed build's files got ruff's safe fixes
 # with no recheck (R5 skips it on a failed build, since the build's tests do
-# not all pass): building #118 step 4b ended Incomplete and F401 removed the
+# not all pass): building iterative_module_build ended Incomplete and F401 removed the
 # imports its one passed scenario's test checks, so that test failed on disk.
 # The failed-build half of "No recheck when the fixes change nothing or the
 # build failed" asserted those fixes and was removed from it (and from
@@ -19,7 +19,7 @@
 #     --scenario "A recheck sends the build's other target files"
 #     --model openrouter/openai/gpt-6-luna-pro
 #
-# Issue #121. Build in three passes, one per file, with the same test file:
+# Build in three passes, one per file, with the same test file:
 #   Pass 1, the pod ([R1]-[R2]):
 #   ace tdd --feature features/lint_recheck.feature
 #     --impl acezero/agents/python_language_pod.py
@@ -65,7 +65,7 @@
 # finally), then calls _finish_build_files, which stamps licence headers,
 # turns the test file's star import into explicit names and applies ruff's
 # safe fixes (run_ruff(..., fix=True)) to the build's files. Nothing runs
-# the tests on the result. On #118 step 2 (2026-11-15) ruff's F401 fix
+# the tests on the result. On 2026-11-15 ruff's F401 fix
 # removed an unused re-export from acezero/cli/project_builder.py after the
 # tests had passed; the build's own test and tests/test_project_builder.py
 # then failed on disk, and ace tdd printed "Done".

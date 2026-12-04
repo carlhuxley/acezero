@@ -1,9 +1,9 @@
 # Curation directives
 
-ACE learns from its own builds, and from the fixes you commit afterwards.
+ACEZero learns from its own builds, and from the fixes you commit afterwards.
 The learning loop has three steps:
 
-1. **`ace learn-from-commit <sha> --feature <file>`** packages what ACE
+1. **`ace learn-from-commit <sha> --feature <file>`** packages what ACEZero
    generated for a feature next to what you finally committed, together with
    the commit's `Hand fixes:` paragraph and the audit events the build
    learned from. The package (`ace.commit_delta/1`) is written to
@@ -11,10 +11,10 @@ The learning loop has three steps:
    touches a playbook.
 2. **A judge** reads the package and writes a *curation directive*: which
    learned rules (bullets) to retire and which new lessons to add. The judge
-   can be you, writing the file by hand, or any program you plug in. ACE
+   can be you, writing the file by hand, or any program you plug in. ACEZero
    does not ship a judge, and the judge never writes to the playbook itself.
 3. **`ace apply-directive <file>`**, run after a person has reviewed the
-   directive, carries it out through ACE's own playbook write path. It
+   directive, carries it out through ACEZero's own playbook write path. It
    records an audit event for every change and writes a receipt next to the
    directive.
 
@@ -75,7 +75,7 @@ A directive is a JSON object. The schema id is `ace.curation_directive/1`:
 | `reason` | yes | A string, or `null` when there is none. It must be present. |
 | `actions` | yes | A list, which may be empty. |
 
-ACE ignores any other fields, so a judge can record its own working (for
+ACEZero ignores any other fields, so a judge can record its own working (for
 example rejected or unjudged candidates) in the same file.
 
 ### Actions
@@ -97,7 +97,7 @@ Every action's `playbook_id` must equal `source.playbook_id`.
 | `section` | The playbook section, e.g. `strategies_and_hard_rules`, `code_snippets`, `troubleshooting`, `domain_knowledge`. |
 | `content` | The lesson text. |
 | `reason` | Why it is being added. |
-| `curated` | Optional, default `true`. A curated rule is served on every GREEN step. With `false`, the lesson is added untagged and served only when retrieval selects it. |
+| `curated` | Optional, default `false`. With `true`, the lesson is a curated rule: served on every GREEN step and never evicted. Set it by hand while reviewing; a judge should leave it out. With `false`, the lesson is added untagged and served only when retrieval selects it. |
 
 To un-curate a rule, write a `deprecate` of the rule followed by an `add` of
 the same content with `"curated": false`.
@@ -109,13 +109,21 @@ ace apply-directive .ace/directives/2099467603e4_payments.directive.json --dry-r
 ace apply-directive .ace/directives/2099467603e4_payments.directive.json
 ```
 
+`--dry-run` prints the directive's SHA-256, then each planned action, with
+every lesson's full text and `(curated)` on the ones that would be curated.
+Without `--dry-run`, it prints the same and asks before applying; only `y`
+or `yes` applies it. `--yes` applies without asking, for scripts. Pass
+`--expect-sha256 <hex>` with the hash `--dry-run` printed to refuse a
+directive that has changed since you reviewed it.
+
 Relative paths resolve against `--project`, which defaults to the current
 directory. `ace apply-directive` refuses a directive, changing nothing, if:
 
 - it already has a receipt;
 - it is not valid JSON, or it fails validation (every problem is listed);
 - its `source.playbook_id` is not the playbook the project builds;
-- the playbook does not exist.
+- the playbook does not exist;
+- `--expect-sha256` was given and the file's hash differs.
 
 `--dry-run` prints the plan and applies nothing. Otherwise each action ends
 with one of these outcomes:
@@ -139,8 +147,8 @@ directive cannot be re-applied blindly.
 A judge is any program that reads an `ace.commit_delta/1` package and writes
 a directive. The fields most useful for judging are:
 
-- `files[]`: for each file ACE generated, its `generated` and `committed`
-  text, `ace_patch` (what ACE changed) and `human_delta` (what you changed
+- `files[]`: for each file ACEZero generated, its `generated` and `committed`
+  text, `ace_patch` (what ACEZero changed) and `human_delta` (what you changed
   afterwards);
 - `hand_fixes`: the commit message's `Hand fixes:` paragraph, if any;
 - `learned_events`: the `PATTERN_LEARNED` and `CYCLE_COMPLETED` audit events

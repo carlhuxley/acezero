@@ -108,7 +108,7 @@ class TestValidateModuleSandboxed:
     def test_module_doing_relative_path_disk_io_can_be_validated(self):
         """A module that writes/reads a file relative to cwd (atomic manifest
         writes etc.) must not fail validation with Errno 30 — the sandbox
-        gives validation runs a writable working directory (#21 Part A)."""
+        gives validation runs a writable working directory."""
         contract = _contract(
             shared_state="_store: dict = {}",
             functions=[
@@ -268,7 +268,7 @@ class TestCheckContractConsistency:
 
     def test_flags_an_import_of_a_module_that_does_not_exist(self):
         # the observed Haiku failure: a hallucinated module name in a test step,
-        # neither this module ('graph') nor an already-built dependency (#35)
+        # neither this module ('graph') nor an already-built dependency
         c = _consistent_contract(
             integration_tests=[
                 IntegrationTest(
@@ -317,7 +317,7 @@ class TestCheckContractConsistency:
 
     def test_flags_a_module_function_that_duplicates_an_upstream_one(self):
         # 'add_edge' is already provided by the built dag_graph module — this
-        # contract should import it, not put it back on its own surface (#28).
+        # contract should import it, not put it back on its own surface.
         ctx = CodebaseContext(
             existing_functions=[ExistingFunction("add_edge", "(a, b)", "", "dag_graph")]
         )
@@ -373,7 +373,7 @@ class TestGenerateModuleContractReAsks:
 
 class TestValidateModuleSandboxImage:
     """validate_module infers third-party imports from the code under test
-    and installs them into a derived sandbox image (#53). subprocess is
+    and installs them into a derived sandbox image. subprocess is
     mocked throughout -- no real podman needed, no skip_no_podman marker."""
 
     def test_sandbox_image_build_failure_short_circuits_with_a_clear_message(self):
@@ -458,7 +458,7 @@ class TestValidateModuleSandboxImage:
 
 
 # ---------------------------------------------------------------------------
-# extract_context_from_file / _format_context -- shared constants (#56)
+# extract_context_from_file / _format_context -- shared constants
 #
 # Two independently-built sibling modules each hardcoding their own literal
 # for the same purpose (e.g. api.py's DATA_FILE = 'a.json' vs ui.py's

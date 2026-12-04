@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 # something a caller configures.
 _TECH_STACK = {"language": "python", "testing": "pytest"}
 
-# WorkerAgent.generate_refactor_patch's "nothing worth changing" reply (#85).
+# WorkerAgent.generate_refactor_patch's "nothing worth changing" reply.
 NO_REFACTOR_CHANGES = "NO_CHANGES"
 
 # The sandbox's static import filter rejects these outright and does NOT retry,
@@ -218,17 +218,17 @@ class WorkerAgent:
         # The playbook this run learns into, and so the only one its prompts
         # should read from. None reads every playbook on disk -- in this repo
         # ~43k tokens of unrelated projects' strategies in every GREEN prompt
-        # and ~12k of their test rules in every RED one (#97).
+        # and ~12k of their test rules in every RED one.
         self._playbook_id = playbook_id
         self._context_map = context_map
         self._temperature = temperature
         # Optional acezero.retrieval.service.InstitutionalKnowledgeService (CGR3).
         # When set, _get_bullets() asks it for context-ranked, verdict-filtered
         # guidance instead of dumping every bullet in the section -- see
-        # acezero#66. None preserves the original unconditional-dump
+        # None preserves the original unconditional-dump
         # behavior exactly, so this is additive, not a breaking change.
         self._retrieval_service = retrieval_service
-        # Real signal for RetrievalContext (acezero#66 gap 2) -- until
+        # Real signal for RetrievalContext -- until
         # now every retrieval_service call passed context=None, so CGR3's
         # team/tech_stack/project scoring dimensions (acezero/retrieval/
         # context_scorer.py) never had anything to score against. team_id
@@ -285,7 +285,7 @@ class WorkerAgent:
         return _extract_code(response.get("content", ""))
 
     def generate_refactor_patch(self, spec: PodSpec, current_code: str, lint: str = "") -> str:
-        """REFACTOR as SEARCH/REPLACE blocks against `current_code` (#85),
+        """REFACTOR as SEARCH/REPLACE blocks against `current_code`,
         or the literal NO_REFACTOR_CHANGES when nothing is worth changing.
         A whole-file regeneration of a large module came back truncated;
         blocks keep the response proportional to the edit. Returns the raw
@@ -321,7 +321,7 @@ class WorkerAgent:
         ran_by_file: dict[str, set[str]] | None = None,
     ) -> str:
         """Coordinated SEARCH/REPLACE edit across multiple existing files in
-        one GREEN (acezero#64) -- e.g. a change that spans an enum in
+        one GREEN -- e.g. a change that spans an enum in
         one module and a method using it in another. `existing_by_file` maps
         filename (as it must be referenced in the response's '### FILE:'
         markers) to that file's current content; acezero/utils/patcher.py's
@@ -705,7 +705,7 @@ class WorkerAgent:
                 return [content for _, content in pairs]
             # The fallback dump below is not a selection: recording its ids
             # would let TDDCycleRunner tag the whole section as if CGR3 had
-            # chosen it (#95). Guidance is still given, just not attributed.
+            # chosen it. Guidance is still given, just not attributed.
             fallback = self._dump_bullets()
             self.last_retrieved_bullet_ids = []
             return fallback
@@ -802,7 +802,7 @@ _PYTHON_CODE_START = re.compile(
 
 
 def _extract_code(content: str) -> str:
-    # Closing fence = a line of its own; code may hold ``` in a string (#101).
+    # Closing fence = a line of its own; code may hold ``` in a string.
     match = re.search(r"```python\n(.*?)^[ \t]*```[ \t]*$", content, re.DOTALL | re.MULTILINE)
     if match:
         return match.group(1).strip()

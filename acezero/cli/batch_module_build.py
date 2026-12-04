@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""The batch path of `ace project` (issue #118): a module with neither a
+"""The batch path of `ace project`: a module with neither a
 .feature file nor a schema-validated contract gets its contract from
 ModuleArchitect and is built by ModuleTDDBuilder, from one
 ModuleBuildRequest. Moved out of project_builder.py."""
@@ -92,9 +92,9 @@ def build_batch_module(request: ModuleBuildRequest, *, architect, builder) -> Mo
 
     contract = contract_result.contract
     # Dependency sources go to the builder transitively (api -> service ->
-    # storage), so it imports them instead of reimplementing (#28) and they
-    # resolve in its sandbox. Every built module is "known" only so #53's
-    # package inference never mistakes a sibling for a PyPI package.
+    # storage), so it imports them instead of reimplementing and they
+    # resolve in its sandbox. Every built module is "known" only so the
+    # third-party package inference never mistakes a sibling for a PyPI package.
     dependencies = _transitive_deps(module, request.by_name)
     dep_modules = {}
     for path in request.built_paths:

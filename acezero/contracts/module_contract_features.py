@@ -87,7 +87,7 @@ def _constructor_step(entry: ApiEntry) -> str:
     constructed by field, not a separate constructor spec)."""
     factory = fixture_factory_name(entry)
     if factory:
-        # #75: a real live run found the model sometimes writing
+        # a real live run found the model sometimes writing
         # `def test_x(make_valid_node):`, treating the factory as a
         # pytest fixture to inject rather than a plain function to import
         # and call -- the make_valid_* naming collides with a common real
@@ -115,7 +115,7 @@ def _method_scenarios(entry: ApiEntry) -> list[ScenarioSpec]:
     methods too (e.g. discovery_tree's `DiscoveryTree.attach`/`.children_of`,
     `Node.is_root`) that need exactly the same behavioral coverage a
     concrete_class's methods get. These are exactly the kind of methods a
-    dependent module can otherwise hallucinate as free functions (see #73)
+    dependent module can otherwise hallucinate as free functions
     -- covering them here is deliberate."""
     scenarios = []
     for m in entry.methods:

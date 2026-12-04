@@ -252,7 +252,7 @@ class DashboardApp(App):
         if status == "started":
             log.write(f"[b]── Cycle {payload.get('cycle_number', 0)} · {phase} ──[/]")
         elif status == "chunk":
-            # One real-time line of subprocess output (issue #77) -- no
+            # One real-time line of subprocess output -- no
             # phase/exit_code label here, that belongs to the one
             # "completed" event per phase below, not every line in between.
             chunk = payload.get("stdout_chunk") or ""

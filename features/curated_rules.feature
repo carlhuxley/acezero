@@ -8,7 +8,7 @@
 #
 # Today (checked 2026-10-30):
 # - `ace apply-directive` adds a reviewed lesson through apply_delta, which
-#   writes every bullet at confidence 0.3 (the probation band, #96) with no
+#   writes every bullet at confidence 0.3 (the probation band) with no
 #   tag saying a human approved it. A reviewed lesson is indistinguishable
 #   from one the Curator learned unsupervised.
 # - With cgr3_retrieval on, GREEN guidance
@@ -23,7 +23,7 @@
 #   ranked 347th to 656th of 674 bullets; none was retrieved in any of the
 #   17 cycles built after they were applied, and both builds repeated the
 #   mistakes those lessons name.
-# - Eviction (#92) removes the least-valuable bullets with helpful_count <=
+# - Eviction removes the least-valuable bullets with helpful_count <=
 #   harmful_count when a section is over budget. A reviewed lesson starts at
 #   0/0, so budget churn can evict it before it is ever served (two builds
 #   on 2026-10-30 evicted 22 bullets).
@@ -61,7 +61,7 @@
 #      ({"id", "content"} dicts, CGR3's order) whose id is not already
 #      present. Neither input is mutated.
 #    evictable(bullet) -> bool
-#      The #92 rule plus this one: not is_curated(bullet), and
+#      The playbook's eviction rule plus this one: not is_curated(bullet), and
 #      helpful_count <= harmful_count (a missing count is 0).
 #    curated_hashes(events) -> list[str]
 #      For tagging bullets that were added before this feature: the
@@ -74,7 +74,9 @@
 # service, WorkerAgent and DirectiveWriter import torch or the audit store,
 # which ACE's sandbox lacks.
 #   - DirectiveWriter.add: the DeltaBullet carries tags [CURATED_TAG]
-#     (apply_delta already copies delta.tags onto the bullet). The content
+#     (apply_delta already copies delta.tags onto the bullet) when the
+#     add is curated; since curation_directive.feature part 4 that is only
+#     an add whose directive says "curated": true. The content
 #     safety screen still runs; a REJECTed lesson is still not added.
 #   - PlaybookManager._make_room: candidates are the bullets that are
 #     evictable(...), replacing its inline helpful <= harmful test.
@@ -90,7 +92,8 @@
 #     other GREEN_SECTIONS are added to the dump with merge_guidance.
 #   - A one-off tagging script: tags every live bullet whose content hash is
 #     in curated_hashes(audit events for that playbook). Idempotent; prints
-#     each bullet it tags. Run once for acezero and sample-judge.
+#     each bullet it tags. Run once for each playbook that had directives
+#     applied.
 #   - Tests for this glue: tests/test_curated_rules_wiring.py, by hand.
 #
 # Not here:
@@ -100,7 +103,7 @@
 #   exists). The existing bullet stays uncurated and the receipt says
 #   "redundant"; tagging the matched bullet needs apply_delta to report it.
 # - RED's unconditional dump of all test_assertion_rules (206 bullets in
-#   acezero today) is a separate prompt-size problem.
+#   ACE's own playbook at the time) is a separate prompt-size problem.
 # - Which curated rules to drop when the budget overflows: the warning
 #   asks a person, and deprecation is the only removal.
 #

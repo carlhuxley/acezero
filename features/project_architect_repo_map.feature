@@ -4,7 +4,7 @@
 # was replaced on review: it passed every file as a seed (empty map), added an
 # unbounded _structural_skeleton dump, and stripped docstrings across the file.
 #
-# Issue #101, follow-up to an earlier commit (IncrementalPlanner RepoMap). Built via
+# A follow-up to an earlier commit (IncrementalPlanner RepoMap). Built via
 # `ace tdd --impl acezero/contracts/project_architect.py` in the package sandbox
 # layout.
 #

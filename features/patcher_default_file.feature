@@ -1,5 +1,5 @@
 # Built via `ace tdd --impl acezero/utils/patcher.py` in the package sandbox
-# layout (#81). Real failure this addresses: in the first `ace tdd --edit`
+# layout. Real failure this addresses: in the first `ace tdd --edit`
 # run, 3/10 GREEN attempts failed with "no '### FILE: <name>' sections with
 # SEARCH/REPLACE blocks found in the response" -- the model answered with
 # perfectly good SEARCH/REPLACE blocks for the primary module but omitted

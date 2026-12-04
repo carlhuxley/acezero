@@ -25,7 +25,7 @@ def is_curated(bullet):
 
 
 def evictable(bullet):
-    """The #92 eviction rule, never for a curated bullet."""
+    """The playbook's eviction rule, never for a curated bullet."""
     if is_curated(bullet):
         return False
     helpful_count = bullet.get("helpful_count", 0) or 0

@@ -1,4 +1,4 @@
-# Issue #128 pass 2d: the sandbox says where a pulse runs, so ace watch can
+# The sandbox says where a pulse runs, so ace watch can
 # show it (the pod puts it in each pulse event, pod_phase_events.feature).
 #   ace tdd --feature features/sandbox_describe.feature
 #     --impl acezero/agents/podman_runner.py
@@ -15,7 +15,7 @@
 # runs the container with "--network", "none", "--read-only", "--cap-drop",
 # "all" and the workspace mounted read-only at _REMOTE_WS ("/workspace");
 # send_pulse runs pytest with --workdir "/tmp" when writable_workdir, else
-# "/workspace", then bandit. GoRunner, TypeScriptRunner, MermaidRunner and
+# "/workspace", then bandit. GoRunner, TypeScriptRunner and
 # SimulationPodmanRunner subclass it. PodmanOrchestrator.pulse calls
 # self.start() when not self._started, and when send_pulse raises it calls
 # self.start() again and retries once. Nothing reports any of this.
@@ -67,7 +67,7 @@
 #        file sent (tests and guard tests too), so findings in test files
 #        are listed like any other; the page marks the ones in files the
 #        attempt changed.
-#   [R6] Small functions (#136; the first build, 2026-11-19, put the
+#   [R6] Small functions (the first build, 2026-11-19, put the
 #        bandit parsing and all three gates inline, growing pulse from 16
 #        lines and 5 branch nodes to 77 and 17): every function and method
 #        in podman_orchestrator.py, nested ones included, has at most 6

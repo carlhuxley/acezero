@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for TDDCycleRunner (acezero-2qm).
+"""Tests for TDDCycleRunner.
 
 Uses controlled pod doubles so we can drive exact pass/fail sequences
 without touching the container or LLM.
@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-
 
 from acezero.agents.language_pod import PhaseResult, PodSpec, TokenUsage
 from acezero.agents.tdd_cycle_runner import CycleResult, TDDCycleRunner
@@ -648,7 +647,7 @@ def test_no_reflector_leaves_learned_bullets_empty(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Behavior 11: audit trail (acezero -- ported from AutonomousTDDAgent's
+# Behavior 11: audit trail (ported from AutonomousTDDAgent's
 # native audit emission, now optional via TDDCycleRunner(audit_client=...))
 # ---------------------------------------------------------------------------
 
@@ -728,7 +727,7 @@ def test_emits_cycle_completed_with_success_and_bullets_learned(tmp_path):
 
 
 def test_cycle_completed_names_the_test_it_ran(tmp_path):
-    """#79: the uplift engine reports regressions by test id, so each cycle
+    """The uplift engine reports regressions by test id, so each cycle
     records which scenario's test it was. The scenario text is stable across
     reruns; a generated test function's name is not."""
     audit = _SpyAuditClient()
@@ -789,7 +788,7 @@ def test_audit_emit_failure_does_not_crash_cycle(tmp_path):
 
 # ---------------------------------------------------------------------------
 # Behavior 12: broker telemetry contract -- actor_id/elapsed_seconds/task_type
-# must carry real data, since the model router's PerformanceAggregator groups
+# must carry real data, since a model router groups
 # metrics BY actor_id and reads these exact payload keys. Before this fix,
 # actor_id was a hardcoded constant regardless of model_id, so every model
 # routed through TDDCycleRunner collapsed into one indistinguishable bucket.
@@ -813,8 +812,8 @@ def test_model_id_becomes_the_audit_actor_id(tmp_path):
 
 def test_two_models_produce_distinct_actor_ids(tmp_path):
     """Regression: previously both would collapse to the same constant actor_id,
-    so PerformanceAggregator.get_all_agent_metrics() could never see more than
-    one 'agent' -- AdaptiveBroker had nothing to route between."""
+    so a model router could never see more than one 'agent' and had
+    nothing to route between."""
     audit = _SpyAuditClient()
     TDDCycleRunner(ControlledPod(), audit_client=audit, model_id="model-a").run(_spec(tmp_path))
     TDDCycleRunner(ControlledPod(), audit_client=audit, model_id="model-b").run(_spec(tmp_path))
@@ -839,7 +838,7 @@ def test_cycle_completed_payload_includes_elapsed_seconds_and_task_type(tmp_path
 
 def test_cycle_completed_never_fabricates_cost_or_quality_score(tmp_path):
     """No real pricing/quality-scoring instrument exists yet -- the payload
-    must omit these keys rather than invent numbers AdaptiveBroker would
+    must omit these keys rather than invent numbers a model router would
     silently route on."""
     audit = _SpyAuditClient()
     runner = TDDCycleRunner(ControlledPod(), audit_client=audit)
@@ -854,7 +853,7 @@ def test_cycle_completed_never_fabricates_cost_or_quality_score(tmp_path):
 
 
 def test_cycle_completed_payload_includes_retrieved_bullet_ids_and_green_attempts(tmp_path):
-    """PlaybookReliabilityAnalyzer.bullet_uplift() (#65) reads these two
+    """PlaybookReliabilityAnalyzer.bullet_uplift() reads these two
     fields straight off CYCLE_COMPLETED -- ExperimentLogger is never
     populated by any live run, so this is the only real signal available."""
     audit = _SpyAuditClient()
@@ -873,7 +872,7 @@ def test_cycle_completed_payload_includes_retrieved_bullet_ids_and_green_attempt
 
 
 def test_cycle_completed_is_attributed_only_when_cgr3_chose_the_bullets(tmp_path):
-    """#98: without CGR3, GREEN got the whole section, so retrieved_bullet_ids
+    """Without CGR3, GREEN got the whole section, so retrieved_bullet_ids
     is not a selection and uplift/eviction must not treat it as one."""
     from acezero.audit.schemas import AuditEventType
 
@@ -898,7 +897,7 @@ def test_cycle_completed_payload_bullet_ids_empty_when_pod_does_not_track_them(t
 
 
 # ---------------------------------------------------------------------------
-# Reflection persistence (#46)
+# Reflection persistence
 # ---------------------------------------------------------------------------
 
 class _RealShapeReflector:
@@ -1001,7 +1000,7 @@ def test_reflection_write_failure_does_not_lose_returned_bullets(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Repair-ceiling escalation (#40, extended from the batch path/ModuleTDDBuilder
+# Repair-ceiling escalation (extended from the batch path/ModuleTDDBuilder
 # to here): one extra GREEN attempt against a stronger model after the normal
 # retry budget is exhausted, only when escalation_llm_client is configured.
 # ---------------------------------------------------------------------------
@@ -1229,7 +1228,7 @@ class TestPlaybookDeltaBroadcasting:
 
 # ---------------------------------------------------------------------------
 # Live dashboard: thread-local phase context for incremental "chunk" events
-# (issue #77) -- set_current_phase() tags the thread for the duration of
+# -- set_current_phase() tags the thread for the duration of
 # call() so acezero/agents/podman_runner.py's _run_streaming(), several
 # call-stack levels below pod.run_red/run_green/run_refactor, knows which
 # phase to tag ExecutionStreamEvent("chunk") broadcasts with.
@@ -1291,7 +1290,7 @@ class TestPhaseContextPropagation:
 def test_refactor_that_breaks_tests_reports_the_test_output(tmp_path):
     """A refactor whose pulse fails returns passed=False with the pytest
     output and error=None. The cycle error was the bare "REFACTOR phase
-    failed", so neither the log nor the Reflector saw what broke (#101 run)."""
+    failed", so neither the log nor the Reflector saw what broke."""
 
     class BrokenRefactorPod(ControlledPod):
         def run_refactor(self, spec):

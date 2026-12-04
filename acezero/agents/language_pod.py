@@ -26,19 +26,20 @@ class PodSpec:
     cycle_number: int
     error_output: str = ""  # feedback from a previous failed GREEN, set by TDDCycleRunner
     gherkin_context: str | None = None  # full feature file text when driving from Gherkin
-    # #76: already-built sibling modules' import lines + method signatures
+    # already-built sibling modules' import lines + method signatures
     # (ModuleTDDBuilder's dep_import_lines/upstream_method_cheat_sheet,
     # reused here) -- a separate field from gherkin_context because
     # gherkin_context is only ever read by WorkerAgent._test_prompt (RED);
     # this needs to reach _impl_prompt/_patch_prompt (GREEN) too, since the
-    # real #73 failure this addresses was in generated implementation code,
+    # real failure this addresses (a dependent module calling a method as a
+    # free function) was in generated implementation code,
     # not a test. None/empty for a module with no dependencies.
     dependency_context: str | None = None
     # features/cognitive_trace.feature part 3: the repo-relative paths of the
     # 1-degree callers dependency_context shows GREEN, each of which its
     # trace must acknowledge in <callers>. [] when none were shown.
     caller_modules: list[str] = field(default_factory=list)
-    # acezero#64: additional EXISTING files a coordinated GREEN-phase
+    # additional EXISTING files a coordinated GREEN-phase
     # edit must also touch, beyond implementation_file -- e.g. a small change
     # that spans an enum in one module and a method using it in another.
     # Empty by default, so every existing single-file caller is unaffected.
@@ -54,7 +55,7 @@ class PodSpec:
     # The Gherkin scenario this cycle builds, when driven from a .feature
     # file. Unlike feature_requirement (the planner's LLM-written increment
     # description) it is the same on every rerun, so CYCLE_COMPLETED's
-    # test_id keys on it (#79). None in planner mode.
+    # test_id keys on it. None in planner mode.
     scenario_name: str | None = None
 
 

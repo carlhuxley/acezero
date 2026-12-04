@@ -1,4 +1,4 @@
-# Issue #128 pass 2d: name and size the parts of a worker prompt, so
+# Name and size the parts of a worker prompt, so
 # ace watch can show what a model call was given while it runs.
 #   ace tdd --feature features/prompt_sections.feature
 #     --impl acezero/agents/prompt_sections.py

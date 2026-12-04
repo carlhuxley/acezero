@@ -56,7 +56,7 @@
 #   prompt lost everything before the outline; ended both rules with a
 #   literal backslash-n; and marked every enclosing def of a ran name.)
 #
-# Pass 2d of #128 (added 2026-11-19), a prompt_context event for each model
+# Added 2026-11-19: a prompt_context event for each model
 # call, after features/prompt_sections.feature is built:
 #   ace tdd --feature features/worker_agent.feature
 #     --impl acezero/agents/worker_agent.py
@@ -82,7 +82,7 @@
 #        logger.warning; the model call goes on. The prompt sent, the
 #        reply returned and every other attribute are as without a sink.
 #
-# #139 (added 2026-11-20): single-file GREEN and REFACTOR prompts get the
+# Added 2026-11-20: single-file GREEN and REFACTOR prompts get the
 # outline and the scoping rules too.
 #   ace tdd --feature features/worker_agent.feature
 #     --impl acezero/agents/worker_agent.py
@@ -100,8 +100,8 @@
 # (checked: a block scoped to P.b changed only P.b; '### ALL' changed both
 # matches). But WorkerAgent._patch_prompt and _refactor_patch_prompt show
 # no outline and never mention either marker, so the model learns of them
-# only from an ambiguous-match error, after a failed attempt (#139:
-# pod_phase_events lost a GREEN to this twice on 2026-11-19).
+# only from an ambiguous-match error, after a failed attempt
+# (pod_phase_events lost a GREEN to this twice on 2026-11-19).
 #   [R6] _patch_prompt and _refactor_patch_prompt: right before
 #        "\nExisting module (<name>):" (<name> is
 #        spec.implementation_file.name), the prompt has

@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#96: Curator-learned bullets must be reachable by CGR3 on the GREEN path.
+"""Curator-learned bullets must be reachable by CGR3 on the GREEN path.
 
-apply_delta writes every Curator bullet at confidence 0.3 (acezero-z51)
+apply_delta writes every Curator bullet at confidence 0.3
 and retrieval filters at 0.5, and confidence only rises through feedback on
-bullets CGR3 actually retrieved (#95) -- so without a probation band no
+bullets CGR3 actually retrieved -- so without a probation band no
 learned bullet could ever be served, marked, or promoted.
 
 get_guidance_for_implementation (the entry point every pod's GREEN uses)
@@ -100,7 +100,7 @@ class TestProbationaryRetrieval:
         assert sum(c in self._LESSONS for c in served) == MAX_PROBATIONARY
 
     def test_cold_start_fills_guidance_with_probationary_bullets(self, playbook_manager, service):
-        """#100: with nothing graduated yet, two slots would leave GREEN with
+        """With nothing graduated yet, two slots would leave GREEN with
         almost no guidance and starve the feedback that promotes bullets."""
         for lesson in self._LESSONS:
             _curator_write(playbook_manager, lesson)

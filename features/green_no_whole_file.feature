@@ -1,4 +1,4 @@
-# Issue #113, part 2. Built 8 of 8 (2026-11-14, $0.11; cycle 1 built it in
+# Part 2 of the patch-budget work. Built 8 of 8 (2026-11-14, $0.11; cycle 1 built it in
 # one GREEN attempt, the other 7 were already satisfied). Review: corrected
 # two comments that still described the fallback; the tests build pods
 # inline instead of reusing make_patch_pod, kept. This spec's commit also updated by hand

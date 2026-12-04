@@ -38,8 +38,7 @@ def build_pod_kwargs(
     acezero.retrieval.service.InstitutionalKnowledgeService (or None); this
     function never builds one itself, since it's called once per language
     and the service (and the playbook_manager backing it) should be shared
-    across all of a single build's languages, not re-created per call
-    (acezero#67).
+    across all of a single build's languages, not re-created per call.
     """
     from acezero.agents.podman_orchestrator import PodmanOrchestrator
 

@@ -252,7 +252,7 @@ class TestApplyMultiFilePatch:
 
 
 class TestApplyPatchProtectedShape:
-    """#70: apply_patch's optional protected_shape param rejects a patch
+    """apply_patch's optional protected_shape param rejects a patch
     that changes a pre-scaffolded signature, but allows a pure body change
     or an added method -- and its rejection is a normal, non-abort
     PatchResult error, so it flows through the existing retry-with-feedback

@@ -1,4 +1,4 @@
-# Issue #118, step 4a of splitting acezero/cli/project_builder.py (see
+# Step 4a of splitting acezero/cli/project_builder.py (see
 # the project builder's behaviour spec, rule "Module routing and
 # batch construction"). Build in two passes:
 #   Pass 1, the new module ([R1]-[R5]):
@@ -33,7 +33,7 @@
 #   ModuleSpec, not its name) and makes the files' parent directories;
 #   both behave as before for ProjectBuilder, and are left.
 #   Pass 2 (below) built 1 of 1 (2026-11-16, $0.02). Review: GREEN dropped
-#   the #28/#53 comments on dep_modules and known_project_modules; their
+#   the comments on dep_modules and known_project_modules; their
 #   gist was added to batch_module_build.py by hand.
 #   Pass 2, project_builder.py uses it ([R6]):
 #   ace tdd --feature features/batch_module_build.feature

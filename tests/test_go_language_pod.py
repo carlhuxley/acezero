@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for GoLanguagePod (acezero-j5s, sandboxed in acezero-jww).
+"""Tests for GoLanguagePod (sandboxed).
 
 Rewritten for the sandboxed llm_client + orchestrator architecture — the pod
 previously ran go/gofmt/go vet directly on the host via subprocess with no
@@ -181,7 +181,7 @@ class TestRunGreen:
         assert result.retrieved_bullet_ids == []
 
     def test_retrieval_service_present_uses_its_apply_list_not_the_full_playbook(self, tmp_path):
-        # acezero#66: a configured retrieval_service (CGR3) takes
+        # a configured retrieval_service (CGR3) takes
         # priority over the unconditional get_bullets_with_ids() dump, even
         # when a playbook_manager is ALSO set.
         from acezero.retrieval.schemas import KnowledgeResponse, RankedBullet
@@ -222,7 +222,7 @@ class TestRunGreen:
         assert args[0] == "User authentication with JWT"
 
     def test_retrieval_service_receives_a_populated_retrieval_context(self, tmp_path):
-        # acezero#66 gap 2: context=None meant CGR3's team/tech_stack/
+        # context=None meant CGR3's team/tech_stack/
         # project scoring dimensions never had anything real to score against.
         from acezero.retrieval.schemas import KnowledgeResponse, RetrievalContext
 
@@ -286,7 +286,7 @@ class TestRunGreen:
 
 
 # ---------------------------------------------------------------------------
-# run_green — multi-file GREEN (follow-up to acezero#64/#68)
+# run_green — multi-file GREEN
 #
 # spec.extra_target_files lets one GREEN cycle apply a coordinated patch
 # across implementation_file + one or more already-existing sibling files.
@@ -411,7 +411,7 @@ class TestRunGreenMultiFile:
         assert result.error.startswith("PATCH_APPLY_FAILED:")
 
     def test_a_new_cycle_gets_a_fresh_budget_and_escalation_names_the_reason(self, tmp_path):
-        # #80: the failure count was pod-wide and only reset on success, so
+        # the failure count was pod-wide and only reset on success, so
         # one exhausted cycle escalated every later cycle with zero attempts.
         s1 = make_multi_file_spec(tmp_path, cycle=2)
         _write_multi_file_go_targets(s1)
@@ -452,8 +452,8 @@ class TestRunRefactor:
 
     def test_does_not_call_llm(self, tmp_path):
         """Matches the pre-existing, deliberate design: REFACTOR uses
-        deterministic gofmt/go vet, not an LLM call (see acezero-3dg,
-        which explicitly left this alone as intentional and correct)."""
+        deterministic gofmt/go vet, not an LLM call (left this way on
+        purpose)."""
         client = make_llm_client()
         original_generate = client.generate  # the pod's UsageMeter replaces client.generate itself
         orchestrator = MagicMock()
@@ -645,7 +645,7 @@ class TestGoIntegration:
         )
 
     def test_send_pulse_broadcasts_incremental_chunk_events(self, go_runner, tmp_path):
-        # End-to-end proof (issue #77) that _run_streaming's chunk
+        # End-to-end proof that _run_streaming's chunk
         # broadcasts reach through real podman exec'd go vet/go test/gosec/
         # errcheck/revive subprocesses.
         files = {"add.go": _SAFE_GO_IMPL, "add_test.go": _SAFE_GO_TEST}

@@ -6,8 +6,6 @@ effGen LLM Client - Adapter to use effGen local models with LLMClient interface.
 
 This allows WorkerAgent and other components to use local effGen
 models (like Qwen 2.5 1.5B) instead of external APIs.
-
-Bead: acezero-41e
 """
 import base64
 import logging

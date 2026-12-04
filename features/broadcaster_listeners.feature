@@ -1,4 +1,4 @@
-# Issue #128 pass 2d: in-process listeners on the dashboard broadcaster,
+# In-process listeners on the dashboard broadcaster,
 # so the build event log can carry the sandbox's live output lines.
 #   ace tdd --feature features/broadcaster_listeners.feature
 #     --impl acezero/ui/broadcaster.py

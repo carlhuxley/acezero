@@ -1,13 +1,13 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""What the generator that reads learned lessons can actually do (#90).
+"""What the generator that reads learned lessons can actually do.
 
 Every Reflector/Curator caller (ace tdd, ace project and the rest) learns
 for a code generator that is a single text completion:
 WorkerAgent, ModuleArchitect, and ClaudeCliClient (run with --tools "") see
 only their prompt. Lessons phrased as actions ("grep the real class first",
-"run the tests") are unactionable for it -- seen live in #83, where they
+"run the tests") are unactionable for it -- seen live in a build where they
 piled up in the playbook while RED kept guessing constructor shapes.
 """
 

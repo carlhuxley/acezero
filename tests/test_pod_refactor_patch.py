@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#85: REFACTOR in patch mode uses SEARCH/REPLACE blocks instead of
+"""REFACTOR in patch mode uses SEARCH/REPLACE blocks instead of
 regenerating the whole file (whose response truncated on large modules),
 and an unusable REFACTOR output no longer fails a cycle whose GREEN passed."""
 from unittest.mock import MagicMock

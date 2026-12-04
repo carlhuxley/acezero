@@ -48,7 +48,7 @@ class PlaybookReliabilityAnalyzer:
     NOT ExperimentLogger. ExperimentLogger.log_tdd_cycle() is never called by
     any live `ace tdd`/`ace project` run (its retrieved_bullet_ids param was
     designed but never wired up), so that table is permanently empty in
-    practice; see issue #65. CYCLE_COMPLETED, by contrast, is emitted by
+    practice. CYCLE_COMPLETED, by contrast, is emitted by
     TDDCycleRunner on every real cycle and (as of the retrieved_bullet_ids/
     green_attempts fields added alongside this analyzer) carries everything
     both stats methods below need.
@@ -72,8 +72,8 @@ class PlaybookReliabilityAnalyzer:
     def cycle_records(self, playbook_id: str) -> list[dict]:
         """Fetch every CYCLE_COMPLETED event for a playbook, normalized into
         the {result, retry_count, retrieved_bullet_ids, test_id} shape the
-        stats methods below and UpliftProxyEngine share. test_id is None on
-        events written before #79. Cycles not marked attributed (#98) are
+        stats methods below and other readers of the history share. test_id is None on
+        events written before test ids were recorded. Cycles not marked attributed are
         skipped: their bullets were a whole-section dump, not a selection,
         so they are neither treatment nor control for any bullet. Paginates
         past AuditQuery's 1000-row cap."""

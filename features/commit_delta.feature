@@ -124,7 +124,7 @@
 #      SHA as typed); or the commit changes none of the snapshot's files.
 #
 # 4. Renamed files (added 2026-10-31)
-#    Real failure: an earlier commit (sample-backend) renamed ACE's
+#    Real failure: a project's commit renamed ACE's
 #    tests/test_api_idempotency.py to tests/test_idempotency.py, the name
 #    its spec gives. The package recorded the test file as committed None
 #    (deleted) and listed tests/test_idempotency.py only by path in
@@ -153,8 +153,8 @@
 #    tests/test_state_checkpoints.py. ACE never committed the old file, so
 #    the commit only adds the new one: git_reader.renamed_files finds no
 #    rename, and the package recorded the test file as deleted
-#    (committed None, human_delta deleting every line). A hand fix in
-#    sample-backend was the same case; part 4's git rename detection
+#    (committed None, human_delta deleting every line). The hand fix
+#    in part 4's example was the same case; part 4's git rename detection
 #    covers neither.
 #    - `ace learn-from-commit ... --renamed OLD=NEW`, repeatable
 #      (action="append"). OLD is a snapshot file, NEW its path at the

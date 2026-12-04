@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for Curator._parse_synthesis threading task_context onto DeltaBullet
-(acezero: DeltaBullet/team_id gap). No LLM call needed --
+(the DeltaBullet/team_id gap). No LLM call needed --
 _parse_synthesis is pure text parsing.
 
 Note: Curator had zero test coverage anywhere before this file; scoped here

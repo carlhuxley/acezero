@@ -1,7 +1,7 @@
 # Not built yet. To build: `ace tdd` (one .feature -> one fresh scenario_retry_loop.py /
 # test_scenario_retry_loop.py pair under acezero/agents/).
 #
-# Real failure this addresses: in sample-backend, finishing one feature
+# Real failure this addresses: in a project ACE builds, finishing one feature
 # took repeated manual loops of "ace tdd -> incomplete -> read the
 # reflection -> rerun with --impl --diff-editing -> commit". Every rerun
 # re-ran ALL scenarios (IterativeTDDRunner._run_gherkin_driven has no

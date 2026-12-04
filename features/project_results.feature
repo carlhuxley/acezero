@@ -1,4 +1,4 @@
-# Issue #118, step 1 of splitting acezero/cli/project_builder.py (see
+# Step 1 of splitting acezero/cli/project_builder.py (see
 # the project builder's behaviour spec, rule "Public results and
 # status values"). Build in two passes:
 #   Pass 1, the new module ([R1]-[R5]):

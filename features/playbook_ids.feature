@@ -43,7 +43,7 @@
 #      absent, as in every playbook saved before this feature) and the
 #      highest ctx-NNNNN among its bullets. The counter stays one per
 #      manager, as today: IDs are unique across all playbooks, not per
-#      playbook (sample-backend's bullets come from the same sequence).
+#      playbook (every project's bullets come from the same sequence).
 #      The bullet scan is kept: it migrates playbooks without the key and
 #      never lets the counter fall below an ID already in use.
 #    - _save_playbook writes "highest_issued_id": _bullet_counter into the

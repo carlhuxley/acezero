@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import unicodedata
 
 
 def content_hash(content: str) -> str:
@@ -12,6 +13,29 @@ def content_hash(content: str) -> str:
     Matches DeltaBullet.content_hash semantics.
     """
     return hashlib.sha256(content.strip().encode()).hexdigest()[:16]
+
+
+def visible_text(text: str) -> str:
+    """Return text with Unicode category-C characters escaped for display."""
+    control_escapes = {"\r": "\\r", "\n": "\\n", "\t": "\\t"}
+    escaped = []
+    for char in text:
+        if not unicodedata.category(char).startswith("C"):
+            escaped.append(char)
+            continue
+
+        if char in control_escapes:
+            escaped.append(control_escapes[char])
+            continue
+
+        codepoint = ord(char)
+        if codepoint < 0x100:
+            escaped.append(f"\\x{codepoint:02x}")
+        elif codepoint < 0x10000:
+            escaped.append(f"\\u{codepoint:04x}")
+        else:
+            escaped.append(f"\\U{codepoint:08x}")
+    return "".join(escaped)
 
 
 SCHEMA = "ace.curation_directive/1"
@@ -224,7 +248,7 @@ def _apply_entry(entry: dict, writer) -> dict:
     if op == "add":
         new_id = writer.add(
             entry.get("playbook_id"), entry.get("section"), entry.get("content"), reason,
-            curated=entry.get("curated", True),
+            curated=entry.get("curated", False),
         )
         if new_id is None:
             return _result(entry, "redundant", "duplicate content")
@@ -237,7 +261,7 @@ def apply_plan(plan, *, writer) -> list[dict]:
 
     `writer.deprecate(playbook_id, bullet_id, reason) -> bool` and
     `writer.add(playbook_id, section, content, reason, *, curated) -> str | None`,
-    where curated is the add's "curated" (default True).
+    where curated is the add's "curated" (default False).
     Stale entries are reported without calling the writer. Each result has
     `index`, `op`, `playbook_id`, `bullet_id`, `outcome` ("deprecated",
     "added", "stale", "gone", "redundant" or "skipped") and `why`.

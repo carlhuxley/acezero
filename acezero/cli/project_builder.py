@@ -53,9 +53,9 @@ class ProjectBuilder:
         assembler=None,
         learn_gate_factory=None,
     ) -> None:
-        """`options` holds the settings (#118 step 5, ProjectOptions):
+        """`options` holds the settings (ProjectOptions):
         `llm_client`/`model_id` are the architect-tier client, also what
-        LEARN's Reflector/Curator use (issue #40's scope decision); the
+        LEARN's Reflector/Curator use; the
         worker, repair and escalation clients are per-role overrides for the
         module build/repair loop, with the fallbacks ProjectOptions' role
         properties give. The keywords are the test seams and the audit
@@ -70,21 +70,21 @@ class ProjectBuilder:
         self._repair_model_id = options.repair_model
         self._escalation_llm = options.escalation_llm
         self._escalation_model_id = options.escalation_model_id
-        # #66: opt-in CGR3 retrieval, mirrors acezero/cli/config.py's
+        # opt-in CGR3 retrieval, mirrors acezero/cli/config.py's
         # ProjectConfig.cgr3_retrieval -- see that field's own comment for
         # why this defaults off.
         self._cgr3_retrieval = options.cgr3_retrieval
-        # #71: mirrors acezero/cli/config.py's ProjectConfig.diff_editing /
+        # mirrors acezero/cli/config.py's ProjectConfig.diff_editing /
         # `ace tdd --diff-editing` -- today this only reached `ace tdd`'s
         # build_agent(); `ace project` had no flag for it at all and every
         # non-scaffolded iterative-path module always did whole-file
-        # regeneration regardless of this setting. #70's scaffolded-module
+        # regeneration regardless of this setting. The scaffolded-module
         # override (use_patch_mode=True, forced -- the lock requires patch
         # mode to mean anything) is untouched and takes precedence over this.
         self._diff_editing = options.diff_editing
         self._import_allow = tuple(options.import_allow)
         self._allowed_packages = tuple(options.allowed_packages)
-        # Issue #115: the module run as `python <entry>.py` ("" = none).
+        # the module run as `python <entry>.py` ("" = none).
         self._entry = options.entry
         # Test seams — default to the real sandboxed components.
         self._make_architect = architect_factory or self._default_architect
@@ -92,17 +92,17 @@ class ProjectBuilder:
         # (src_dir, test_dir) -> (IterativeTDDRunner, ContainerRunner-owning
         # orchestrator to .stop() when done) -- unlike the two factories
         # above, this one needs per-build paths, since IncrementalPlanner/
-        # ContextMapBuilder are constructed from them (#59).
+        # ContextMapBuilder are constructed from them.
         self._make_iterative_runner = iterative_runner_factory or self._default_iterative_runner
         self._assemble = assembler or run_assembly
         # Set by build() -- PythonLanguagePod needs the project root (not
-        # just src_dir) to glob already-built sibling modules (#61).
+        # just src_dir) to glob already-built sibling modules.
         self._project_root: Path | None = None
-        # LEARN wiring (#33): one shared project playbook; a Reflector + Curator
+        # LEARN wiring: one shared project playbook; a Reflector + Curator
         # unless the caller opted out. Bullets written by each module's build
         # are visible to the modules that follow it and to the next run.
         self._playbook_id = options.playbook_id
-        # RetrievalContext signal (acezero#66 gap 2) -- ProjectConfig's
+        # RetrievalContext signal -- ProjectConfig's
         # own field of the same name; unlike build_agent(), ProjectBuilder had
         # no team_id concept at all before this.
         self._team_id = options.team_id
@@ -119,7 +119,7 @@ class ProjectBuilder:
 
                 self._playbook_manager = PlaybookManager()
                 open_playbook(self._playbook_manager, options.playbook_id)
-                # #98: without CGR3 no bullet gets feedback, so eviction would be blind
+                # without CGR3 no bullet gets feedback, so eviction would be blind
                 self._playbook_manager.evict_when_full = options.cgr3_retrieval
                 self._playbook_manager.audit_client = self._audit
                 self._reflector = Reflector(llm_client=self._llm)
@@ -128,9 +128,9 @@ class ProjectBuilder:
                 )
             except Exception as exc:  # noqa: BLE001 -- learning is optional
                 logger.warning("ProjectBuilder: LEARN wiring unavailable: %s", exc)
-            # curator_mode "dream": learn_gate_factory(curator, playbook_manager)
-            # -> LearnGate | None (acezero/cli/factory.py::build_learn_gate). Outside
-            # the try above: a misconfigured dream engine must fail loudly, not
+            # A registered curator mode: learn_gate_factory(curator, playbook_manager)
+            # -> learning gate | None (acezero/cli/factory.py::build_learn_gate). Outside
+            # the try above: a misconfigured mode must fail loudly, not
             # silently fall back to ungated learning.
             if learn_gate_factory is not None and self._curator is not None:
                 self._learn_gate = learn_gate_factory(self._curator, self._playbook_manager)
@@ -227,7 +227,7 @@ class ProjectBuilder:
             escalation_llm_client=self._escalation_llm,
             escalation_model_id=self._escalation_model_id,
             learn_gate=self._learn_gate,
-            # #95: per-bullet feedback only means something when CGR3 selected them
+            # per-bullet feedback only means something when CGR3 selected them
             tag_retrieved_bullets=self._cgr3_retrieval,
         )
         return runner, orchestrator
@@ -321,13 +321,12 @@ class ProjectBuilder:
         resume: bool,
     ) -> ModuleOutcome:
         """One module of the plan: the --resume skip, then one build, the
-        undeclared-sibling relink and the retry, each at most once (#118
-        step 6 moved them out of build's loop)."""
+        undeclared-sibling relink and the retry, each at most once."""
         name = module.name
         impl_path = src_dir / f"{name}.py"
         test_path = test_dir / f"test_{name}.py"
         if resume and impl_path.exists() and test_path.exists():
-            # File presence alone isn't proof of success (issue #52) —
+            # File presence alone isn't proof of success —
             # ModuleTDDBuilder writes both files before it knows whether
             # they pass. Only skip when the last recorded outcome for
             # this module was BUILT; an unrecorded module (pre-existing
@@ -342,7 +341,7 @@ class ProjectBuilder:
             impl_path.unlink(missing_ok=True)
             test_path.unlink(missing_ok=True)
 
-        # #116: an existing module is extended, not replaced -- its
+        # an existing module is extended, not replaced -- its
         # architect sees the source from before this build. Read once:
         # a failed attempt overwrites the file, and the retry and relink
         # rebuilds below must still see the original. A module whose
@@ -360,7 +359,7 @@ class ProjectBuilder:
         # The plan may have under-specified the DAG: if the generated module
         # reaches for an already-built sibling it never declared, add that
         # edge and rebuild once so the dependency-import machinery engages
-        # instead of the model inlining a copy (issue #30).
+        # instead of the model inlining a copy.
         missing = _undeclared_sibling_deps(impl_path, module, by_name, built_paths)
         if missing:
             logger.warning(
@@ -381,8 +380,7 @@ class ProjectBuilder:
         # A failure already ran Reflector/Curator inside _build_module,
         # writing fresh playbook bullets that diagnose exactly this
         # failure. Retry once, bounded, so that guidance gets used
-        # immediately instead of only helping a later, separate run
-        # (issue #52).
+        # immediately instead of only helping a later, separate run.
         if outcome.status is not ModuleStatus.FAILED:
             return outcome
 
@@ -411,7 +409,7 @@ class ProjectBuilder:
         if not has_code or has_failure:
             return
 
-        # Issue #115: with an entry module built, assembly also runs it
+        # with an entry module built, assembly also runs it
         # as a script.
         extra_tests = entry_extra_tests(self._entry, src_dir)
         passed, failures = self._assemble(
@@ -433,7 +431,7 @@ class ProjectBuilder:
             existing_code=existing_code,
             entry=module.name == self._entry,
         )
-        # #59: a companion .feature file routes this module through
+        # a companion .feature file routes this module through
         # IterativeTDDRunner (iterative_module_build.py) instead of the batch
         # path below. A schema-driven module (module.parsed_contract set)
         # also always routes there, even with no .feature file: the
@@ -460,7 +458,7 @@ class ProjectBuilder:
         *observed* dependency graph as a deliverable of the target project
         itself -- `<project_root>/.ace/architecture_graph.json` plus a
         rendered `<project_root>/docs/ARCHITECTURE_GRAPH.md` -- not
-        acezero's own bookkeeping.
+        ACE's own bookkeeping.
 
         Reuses acezero/utils/dependency_graph.py wholesale (it's already
         scan-target-agnostic by design, see its module docstring) rather
@@ -531,7 +529,7 @@ def _undeclared_sibling_deps(
     built_paths: list[Path],
 ) -> set[str]:
     """Already-built sibling modules this one calls into or imports from but
-    never listed in `depends_on` — a plan that under-specified the DAG (#30).
+    never listed in `depends_on` — a plan that under-specified the DAG.
 
     Only already-built siblings count, so adding the edge and rebuilding can
     never introduce a cycle.

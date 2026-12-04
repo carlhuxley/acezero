@@ -722,7 +722,7 @@ def test_failed_attempts_share_exit_and_keep_r11_size_and_comment_contracts(tmp_
     assert multi.end_lineno - multi.lineno + 1 <= 128
     assert "features/red_append.feature" in ast.get_source_segment(source, functions["run_red"])
     assert "features/red_guard.feature" in ast.get_source_segment(source, functions["run_red"])
-    assert "issue #17" in ast.get_source_segment(source, green)
+    assert "losing previously-passing behaviour" in ast.get_source_segment(source, green)
     assert "features/green_no_whole_file.feature" in ast.get_source_segment(source, green)
 
 

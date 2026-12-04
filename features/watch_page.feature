@@ -1,4 +1,4 @@
-# Issue #128 pass 3: a guard on ace watch's hand-written page.
+# A guard on ace watch's hand-written page.
 #   ace tdd --feature features/watch_page.feature
 #     --impl acezero/ui/watch_page.py
 #     --test tests/test_watch_page.py

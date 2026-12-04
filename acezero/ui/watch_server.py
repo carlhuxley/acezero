@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""ace watch's server: a build's event logs, on this machine only (#128).
+"""ace watch's server: a build's event logs, on this machine only.
 
 Spec: features/watch_server.feature. Serves the page and the project's
 .ace/runs/*.events.jsonl files (see acezero/ui/build_events.py) on

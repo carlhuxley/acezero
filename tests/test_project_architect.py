@@ -88,7 +88,7 @@ class TestProjectPlan:
         json.dumps(plan.to_payload())
 
 
-# --- ProjectPlan.from_spec_dir (issue #57) ---------------------------------
+# --- ProjectPlan.from_spec_dir ---------------------------------
 
 def _write_contract(path, module: str, depends_on: list | None = None, description: str = "", extra: str = ""):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -185,7 +185,7 @@ _ONE_SCENARIO_FEATURE = """Feature: widget
 
 
 class TestFromSpecDirIterativeRouting:
-    """#59: a companion <module>.feature file with 2+ scenarios routes that
+    """A companion <module>.feature file with 2+ scenarios routes that
     module through IterativeTDDRunner (ModuleSpec.feature_path set)."""
 
     def test_two_scenario_feature_file_sets_feature_path(self, tmp_path):

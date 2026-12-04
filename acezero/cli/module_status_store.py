@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Per-module build status of an `ace project` target (issue #118).
+"""Per-module build status of an `ace project` target.
 
 Kept in the target project so `--resume` can tell a module that actually
-passed from one that merely left files on disk after failing (issue #52).
+passed from one that merely left files on disk after failing.
 Moved out of project_builder.py; a status file that is not a JSON object now
 loads as empty instead of breaking the build.
 """

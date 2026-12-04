@@ -366,7 +366,7 @@ class TestProjectRootBroadcasting:
 
 
 class TestEditFlag:
-    """#64: `--edit FILE` makes multi-file GREEN patching reachable from the
+    """`--edit FILE` makes multi-file GREEN patching reachable from the
     CLI -- previously nothing outside the pods ever set extra_target_files."""
 
     def test_edit_files_resolved_against_project_and_imply_diff_editing(self, project):

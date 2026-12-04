@@ -52,7 +52,7 @@ tools/MCP/hooks all disabled above, Claude's own training still has it
 reach for exploration ("let me check the existing test/impl files
 first") before answering. With nowhere to actually run that tool call, it
 narrates the attempt as text instead -- literal JSON like
-{"command":"ls ../acezero-oss/...","description":"..."} or
+{"command":"ls ../other-repo/...","description":"..."} or
 markdown like "**Bash** `find ...`" -- which then gets parsed as if it
 were the requested scenario/code and fails (0/20 modules synthesised
 successfully in the run that surfaced this; every failure traced back to
@@ -103,14 +103,14 @@ _NO_TOOLS_SYSTEM_PROMPT = (
 
 # The "bare exit 1, empty stderr under sustained load" failure class documented
 # above has been observed to hit 2+ consecutive calls back to back, each
-# exhausting the old 3-attempt / flat-3s budget outright (issue #38). One more
+# exhausting the old 3-attempt / flat-3s budget outright. One more
 # attempt plus a backoff schedule (3s/6s/12s, not three closely-spaced
 # identical attempts) gives that condition more room to clear — retrying costs
 # seconds, not retrying costs the rest of a run.
 _MAX_ATTEMPTS = 4
 _RETRY_DELAY_SECONDS = 3.0
 
-# #84: CLI output meaning "this account is out of quota until a reset" --
+# CLI output meaning "this account is out of quota until a reset" --
 # e.g. "You've hit your session limit · resets 3am (Europe/London)" on exit 1
 # (confirmed live; it took out two whole `ace tdd` runs, each retried 4x per
 # call and then swallowed per scenario). Retrying cannot help, so these halt
@@ -193,7 +193,7 @@ class ClaudeCliClient:
         last_error: Exception | None = None
         for attempt in range(1, _MAX_ATTEMPTS + 1):
             try:
-                # prompt travels via stdin, not argv (#62): a prompt appended
+                # prompt travels via stdin, not argv: a prompt appended
                 # to argv (the previous `cmd += ["--", prompt]`) raises
                 # `OSError: [Errno 7] Argument list too long` once its
                 # encoded size crosses the kernel's MAX_ARG_STRLEN (128 KiB
@@ -228,7 +228,7 @@ class ClaudeCliClient:
                         last_error = RuntimeError(message)
                 else:
                     # stderr is empty for the "bare exit 1 under sustained
-                    # load" class (#38) -- fall back to stdout, then an
+                    # load" class -- fall back to stdout, then an
                     # explicit marker, so a failure is debuggable instead of
                     # a bare "(exit 1): ".
                     detail = result.stderr.strip() or result.stdout.strip() or "<no output>"

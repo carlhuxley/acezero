@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for PodmanOrchestrator (acezero-2j2)."""
+"""Tests for PodmanOrchestrator."""
 import subprocess
 import sys
 import tempfile

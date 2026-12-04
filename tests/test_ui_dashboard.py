@@ -108,8 +108,8 @@ async def test_execution_stream_event_appends_to_the_log(tmp_path):
 
 @pytest.mark.asyncio
 async def test_chunk_event_writes_the_raw_line_with_no_completion_label(tmp_path):
-    # Regression: _append_execution_log's status branching predates issue
-    # #77's "chunk" status and originally treated every non-"started" event
+    # Regression: _append_execution_log's status branching predates the
+    # "chunk" status and originally treated every non-"started" event
     # (including chunks) as "completed", printing a spurious
     # "{phase} completed (exit_code=None)" line after every single
     # incremental line -- found by actually watching the live dashboard

@@ -8,7 +8,7 @@ entirely (see tests/test_playbook_manager.py's _FakeEmbeddingService) --
 before this file, the real sentence-transformers model was never actually
 exercised by the test suite. That's exactly the gap that let a dependency
 bump silently change embedding output without any test noticing
-(acezero#49): sentence-transformers 5.4.1 -> 6.0.1 turned out to
+: sentence-transformers 5.4.1 -> 6.0.1 turned out to
 produce bit-identical vectors for this model, verified by hand across both
 embed_text()'s and embed_batch()'s exact call shapes, but nothing would
 have caught it if it hadn't.
@@ -35,8 +35,7 @@ def _real_service() -> EmbeddingService:
 
 
 # Computed with the real model, sentence-transformers 6.0.1 -- confirmed
-# bit-for-bit identical against 5.4.1 in an isolated venv while
-# investigating #49. If these ever change, that's exactly the "did a
+# bit-for-bit identical against 5.4.1 in an isolated venv. If these ever change, that's exactly the "did a
 # dependency bump silently change embedding output" signal this test
 # exists to catch.
 _GOLDEN_TEXT = "Never log secrets or API keys in plaintext."

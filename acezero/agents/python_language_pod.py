@@ -12,6 +12,7 @@ import inspect
 import json
 import logging
 import os
+import sys
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -26,6 +27,7 @@ from acezero.analytics.token_efficiency import TokenUsage
 from acezero.utils.ast_shape import ProtectedShape, diff_protected_shapes, extract_protected_shape
 from acezero.utils.call_trace import failed_test_ids, functions_run
 from acezero.utils.cognitive_trace import check_reply, split_reply
+from acezero.utils.missing_imports import add_missing_imports, add_spec_imports, spec_imports
 from acezero.utils.patcher import apply_multi_file_patch, apply_patch
 from acezero.utils.pytest_digest import failure_digest
 from acezero.utils.red_append import merge_red_reply
@@ -130,7 +132,7 @@ class PythonLanguagePod:
         self._patch_failure_counts: dict[str, int] = {}
         self._patch_failure_cycles: dict[str, int] = {}
         self._patch_last_error: dict[str, str] = {}
-        # Multi-file GREEN (#64) bookkeeping: the cycle each target set's
+        # Multi-file GREEN bookkeeping: the cycle each target set's
         # failure count belongs to, and its last PATCH_APPLY_FAILED reason.
         self._multi_file_cycle: dict[str, int] = {}
         self._multi_file_last_error: dict[str, str] = {}
@@ -146,13 +148,13 @@ class PythonLanguagePod:
         # own protected_shape parameter). None everywhere else, unchanged
         # behavior.
         self._protected_shape = protected_shape
-        # Repair-ceiling escalation (#40), extended to this path: set only
+        # Repair-ceiling escalation, extended to this path: set only
         # when a caller configured a stronger fallback model. TDDCycleRunner
         # threads escalate=True into run_green exactly once, after its own
         # normal GREEN retry budget is exhausted -- mirrors
         # ModuleTDDBuilder's own one-shot escalation on the batch path.
         self._escalation_llm_client = escalation_llm_client
-        # #86: other test files guarding the target module, keyed by the
+        # other test files guarding the target module, keyed by the
         # target set; resolved once per build (see _guard_tests).
         self._guard_cache: dict[tuple[str, ...], dict[str, str]] = {}
         self._guard_summary: dict[tuple[str, ...], tuple[int, int]] = {}
@@ -251,6 +253,28 @@ class PythonLanguagePod:
             )
         return result
 
+    def _with_test_imports(self, spec: PodSpec, code: str) -> str:
+        """features/missing_test_imports.feature (ACEZero #1): the merged
+        test file imports what it reads but never binds itself, so GREEN is
+        never pushed to supply a test's names through the implementation.
+        The star import stays as the fallback for names no module defines
+        yet and for a file add_missing_imports leaves unchanged.
+
+        Part 2: a name one of the spec's own import lines binds gets
+        that line first, so a module or an alias the spec chose is imported
+        the way the spec says, not as a same-named sibling function."""
+        module_name = spec.module_import_path or spec.implementation_file.stem
+        impl = spec.implementation_file
+        code = add_spec_imports(code, spec_imports(spec.gherkin_context or ""))
+        code = add_missing_imports(
+            code,
+            module_name,
+            impl.read_text() if impl.exists() else "",
+            _sibling_modules(self._sibling_files(spec)),
+            frozenset(sys.stdlib_module_names),
+        )
+        return _ensure_test_import(code, module_name)
+
     def run_red(self, spec: PodSpec) -> PhaseResult:
         self.last_gates = []
         spec = self._with_import_path(spec)
@@ -264,7 +288,7 @@ class PythonLanguagePod:
             # appended here, so a large file is never retyped (a whole-file
             # reply is still used as it is).
             code = merge_red_reply(existing, code)
-            code = _ensure_test_import(code, spec.module_import_path or spec.implementation_file.stem)
+            code = self._with_test_imports(spec, code)
         except Exception as exc:
             return self._failed_attempt(spec, "model reply", str(exc))
         self._record_gate("model reply", True)
@@ -280,7 +304,7 @@ class PythonLanguagePod:
             return self._failed_attempt(spec, "import filter", str(exc))
         self._record_gate("import filter", True)
 
-        # features/red_guard.feature (extends #82): the merged test file
+        # features/red_guard.feature: the merged test file
         # must add exactly one test and keep every existing one unchanged. A
         # reply with no new test passed the old tests and was counted
         # "already satisfied"; an edited one could weaken a test.
@@ -325,7 +349,7 @@ class PythonLanguagePod:
     def _reject_broken_red(
         self, result: PhaseResult, code: str, new_tests: list[str], spec: PodSpec
     ) -> PhaseResult | None:
-        """#82: a RED test that fails building its own fixtures (e.g. a
+        """A RED test that fails building its own fixtures (e.g. a
         collaborator's pydantic ValidationError) never reaches the module
         under construction, and GREEN -- which may only change the
         implementation -- can never pass it. Reject it uncommitted with
@@ -373,7 +397,7 @@ class PythonLanguagePod:
         self.last_gates = []
         self.last_phase_files = None
         spec = self._with_import_path(spec)
-        # Repair-ceiling escalation (#40): exactly one call per cycle sets
+        # Repair-ceiling escalation: exactly one call per cycle sets
         # escalate=True, always after the normal GREEN retry budget is
         # already exhausted (TDDCycleRunner's own concern, not this
         # method's). Swap in the stronger client for just this call, wrapped by
@@ -420,7 +444,7 @@ class PythonLanguagePod:
         # The impl file holds the last committed (passing) implementation — from
         # earlier scenarios in a Gherkin-driven run. Hand it to GREEN so it
         # extends that code instead of regenerating the module from scratch and
-        # losing previously-passing behaviour (issue #17).
+        # losing previously-passing behaviour.
         existing_impl = (
             spec.implementation_file.read_text()
             if spec.implementation_file.exists()
@@ -549,7 +573,7 @@ class PythonLanguagePod:
 
     def _run_multi_file_green(self, spec: PodSpec, test_code: str, existing_impl: str) -> PhaseResult:
         """Coordinated GREEN across implementation_file + extra_target_files
-        in one atomic patch (acezero#64) -- e.g. an enum added in one
+        in one atomic patch -- e.g. an enum added in one
         module and a method using it in another. Patch-mode only (a brand
         new file always fits the single-file whole-file path above) and
         every target file must already exist -- this edits existing files,
@@ -619,7 +643,7 @@ class PythonLanguagePod:
             if self._protected_shape is not None
             else None
         )
-        # Unmarked blocks (no "### FILE:" line) go to the primary module (#81).
+        # Unmarked blocks (no "### FILE:" line) go to the primary module.
         patch_result = apply_multi_file_patch(
             existing_by_file, patch_text, protected_shapes=protected_shapes,
             default_file=self._key(spec.implementation_file),
@@ -769,7 +793,7 @@ class PythonLanguagePod:
         """Generate and validate the proposed REFACTOR code, recording its gates."""
         try:
             if self._use_patch_mode and current_code:
-                # #85: SEARCH/REPLACE blocks, not a whole-file regeneration
+                # SEARCH/REPLACE blocks, not a whole-file regeneration
                 # that a large module's response can truncate.
                 patch_text = self._worker.generate_refactor_patch(
                     spec, current_code=current_code, lint=lint,
@@ -858,7 +882,7 @@ class PythonLanguagePod:
         return result
 
     def _refactor_skipped(self, spec: PodSpec, reason: str) -> PhaseResult:
-        """REFACTOR produced nothing usable (#85). The GREEN code already on
+        """REFACTOR produced nothing usable. The GREEN code already on
         disk passed and is untouched, so the cycle stands; nothing was
         pulsed. A refactor that applies but breaks tests is still a failure."""
         logger.warning("PythonLanguagePod: REFACTOR skipped, keeping GREEN code -- %s", reason)
@@ -962,12 +986,12 @@ class PythonLanguagePod:
         """Already-built sibling project modules to pulse alongside the
         target module, so `from <sibling> import ...` resolves during
         RED/GREEN/REFACTOR instead of failing at collection every cycle
-        (#61) -- mirrors module_architect.validate_module's `extra_files`
-        mechanism for the batch `ace project` path (#28), which this
+        -- mirrors module_architect.validate_module's `extra_files`
+        mechanism for the batch `ace project` path, which this
         iterative path never had. Keyed by filename, matching the flat
         namespace PodmanRunner mounts pulsed files into; excludes `exclude`
         (defaults to just the target module's own implementation file --
-        acezero#64's multi-file GREEN passes every target file's name
+        multi-file GREEN passes every target file's name
         here too), whose freshly generated/patched content the caller sets
         separately and must win over any stale on-disk copy this glob would
         otherwise pick up.
@@ -990,7 +1014,7 @@ class PythonLanguagePod:
 
     def _guard_tests(self, spec: PodSpec) -> dict[str, str]:
         """Other test files that import the target module or an --edit file
-        (#86), to run alongside the feature's own test in every GREEN and
+       , to run alongside the feature's own test in every GREEN and
         REFACTOR pulse -- otherwise a change that breaks them still
         "passes" (seen live: a REFACTOR broke 10 of another feature's tests
         in the same module and the build reported Done).
@@ -1363,6 +1387,24 @@ def _test_source(code: str, qualified_name: str) -> str:
     return (ast.get_source_segment(code, defs[-1]) if defs else None) or qualified_name
 
 
+def _sibling_modules(files: dict[str, str]) -> dict[str, str]:
+    """_sibling_files' {key: source} as {importable module name: source} for
+    add_missing_imports: "x.py" -> "x" (flat layout), "pkg/sub/x.py" ->
+    "pkg.sub.x" and "pkg/__init__.py" -> "pkg" (package layout). Files
+    under tests/ (conftest.py, __init__.py) are not modules a test imports
+    names from, so they are left out."""
+    modules: dict[str, str] = {}
+    for key, source in files.items():
+        parts = Path(key).with_suffix("").parts
+        if not parts or parts[0] == "tests":
+            continue
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        if parts:
+            modules[".".join(parts)] = source
+    return modules
+
+
 def _ensure_test_import(code: str, module_name: str) -> str:
     """Prepend 'from <module_name> import *' if the module isn't imported at all."""
     import ast
@@ -1411,7 +1453,7 @@ def _imports_any(source: str, modules: set[str]) -> bool:
 
 
 def _unparseable_reply(code: str) -> str | None:
-    """#94: RED's error for a reply that isn't Python at all (typically the
+    """RED's error for a reply that isn't Python at all (typically the
     model answering in prose), or None if `code` parses.
 
     Returned as a non-RED_INVALID error with output="", so TDDCycleRunner

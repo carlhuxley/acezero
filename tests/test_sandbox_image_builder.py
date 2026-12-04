@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for acezero/agents/sandbox_image_builder.py (#53). subprocess is mocked
+"""Tests for acezero/agents/sandbox_image_builder.py. subprocess is mocked
 throughout -- no real podman build here (that's exercised live via
 validate_module's existing skip_no_podman tests once wired up)."""
 

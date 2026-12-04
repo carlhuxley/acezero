@@ -77,7 +77,7 @@ class TestBuildAgentWiring:
         assert service.default_playbook_id == config.playbook_id
 
     def test_worker_receives_team_id_project_id_and_project_path(self, config):
-        # acezero#66 gap 2: RetrievalContext was never populated with
+        # RetrievalContext was never populated with
         # real team_id/tech_stack/project_id -- these are the source fields.
         config.team_id = "payments"
         handle = build_agent(config)
@@ -223,8 +223,9 @@ class TestBuildFromFeature:
 
 
 class TestWithoutTheModelRouter:
-    """acezero.broker (the model router) is optional. Core imports it
-    only when candidate_models needs routing, and works without it."""
+    """The model router is a plugin (features/model_router_plugin.feature).
+    Core works without it, and importing the factory loads no plugin package
+    (any acezero_* package beside core's own)."""
 
     def test_importing_the_factory_does_not_load_the_broker(self):
         import subprocess
@@ -232,31 +233,7 @@ class TestWithoutTheModelRouter:
 
         code = (
             "import sys, acezero.cli.factory; "
-            "sys.exit(1 if any(m.startswith('acezero.broker') for m in sys.modules) else 0)"
+            "sys.exit(1 if any(m.split('.')[0].startswith('acezero_') for m in sys.modules) else 0)"
         )
         assert subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parents[1]).returncode == 0
 
-    def test_one_candidate_is_used_as_is(self, config, monkeypatch):
-        import sys
-
-        monkeypatch.setitem(sys.modules, "acezero.broker.model_router", None)  # import raises ImportError
-        config.candidate_models = ["openrouter/qwen/q1"]
-
-        handle = build_agent(config)
-
-        assert handle.routing is None
-        assert handle.runner._runner_kwargs["model_id"] == "openrouter/qwen/q1"
-
-    def test_two_candidates_are_refused_with_how_to_proceed(self, config, monkeypatch):
-        import sys
-
-        monkeypatch.setitem(sys.modules, "acezero.broker.model_router", None)
-        config.candidate_models = ["openrouter/qwen/q1", "ollama/q2"]
-
-        with pytest.raises(ValueError) as raised:
-            build_agent(config)
-
-        assert str(raised.value) == (
-            "candidate_models lists 2 models; list one, name one with --model, or use "
-            "model_ladder"
-        )

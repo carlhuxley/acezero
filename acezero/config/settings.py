@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     # ACE Core Configuration - Retrieval
     retrieval_top_k: int = 20
     retrieval_similarity_threshold: float = 0.7
-    # CGR3's semantic floor (#100). Its score is 0.6*cosine + 0.3*keyword +
+    # CGR3's semantic floor. Its score is 0.6*cosine + 0.3*keyword +
     # 0.1*helpful-ratio, so 0.7 needs near-duplicate text: on this repo's
     # playbook the best on-topic match for a scenario scored ~0.43 (median)
     # and none reached 0.7. Hits >= 0.4 read as relevant; top_k caps the rest.
@@ -177,7 +177,7 @@ class Settings(BaseSettings):
 
         Browsers already reject this combination per the CORS spec, but not
         every client is a browser — fail fast at settings-construction time
-        rather than rely on that as the only safeguard (acezero-3ig).
+        rather than rely on that as the only safeguard.
         """
         if self.cors_allow_credentials and "*" in self.cors_origins:
             raise ValueError(

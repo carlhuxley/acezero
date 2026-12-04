@@ -25,9 +25,9 @@ LanguagePod implementations:
   2. The controller code is LLM-generated and untrusted. Subprocess isolation
      bounds a crash or runaway loop to a child process.
 
-That bare subprocess is still the default (no podman/image required, matches
-every existing test). Passing a `runner` (a SimulationPodmanRunner) instead
-graduates execution into the same rootless-Podman sandbox (--network none,
+The rootless-Podman sandbox is the default. Set `host_subprocess=True` to opt
+into host subprocess execution instead. Passing a `runner` (a
+SimulationPodmanRunner) uses the same rootless-Podman sandbox (--network none,
 --cap-drop all, read-only workspace) every other pod already runs its
 generated code in.
 """
@@ -38,6 +38,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from acezero.agents.simulation_invariants import MetricBound
+from acezero.agents.simulation_podman_runner import SimulationPodmanRunner
 from acezero.agents.simulation_runner import SimulationTelemetry
 from acezero.agents.simulation_scenario import SimulationScenario, scenario_path
 
@@ -68,11 +69,13 @@ class SimulationOracle:
     headless (p.DIRECT) PyBullet simulation and reports whether it satisfies
     a list of MetricBound thresholds.
 
-    Runs in a bare host subprocess by default. Pass `runner` (a
-    SimulationPodmanRunner) to run inside a rootless Podman container
-    instead -- same telemetry contract either way, only the transport
-    changes. The runner is started lazily on first use and kept alive across
-    calls; call close() to tear it down.
+    Uses a rootless Podman container by default. Set `host_subprocess=True`
+    to use host execution, or pass `runner` (a SimulationPodmanRunner) to
+    supply a runner. The host path is unsandboxed and skips the security
+    gate: use it only in tests and development. The telemetry contract is the
+    same in either mode; only the transport changes. The runner is started
+    lazily on first use and kept alive across calls; call close() to tear it
+    down.
     """
 
     def __init__(
@@ -81,11 +84,17 @@ class SimulationOracle:
         timeout_s: float = 30.0,
         trace_stride: int = 5,
         runner=None,
+        *,
+        host_subprocess: bool = False,
     ) -> None:
+        if runner is not None and host_subprocess:
+            raise ValueError("runner and host_subprocess=True cannot be used together")
         self._scenario = scenario
         self._timeout_s = timeout_s
         self._trace_stride = trace_stride
         self._runner = runner
+        if self._runner is None and not host_subprocess:
+            self._runner = SimulationPodmanRunner(sim_timeout=timeout_s)
         self._runner_started = False
 
     @property

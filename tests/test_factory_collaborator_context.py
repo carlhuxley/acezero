@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#83: `ace tdd` hands RED the real shapes of the project modules it touches."""
+"""`ace tdd` hands RED the real shapes of the project modules it touches."""
 from pathlib import Path
 from unittest.mock import MagicMock
 

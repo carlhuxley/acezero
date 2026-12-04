@@ -88,7 +88,7 @@ class TestToolsDisabled:
 
 
 class TestPromptViaStdin:
-    """#62: the prompt used to be appended to argv (`cmd += ["--", prompt]`),
+    """The prompt used to be appended to argv (`cmd += ["--", prompt]`),
     which raises `OSError: [Errno 7] Argument list too long` once its
     encoded size crosses the kernel's MAX_ARG_STRLEN. Stdin has no
     comparable size ceiling."""
@@ -230,7 +230,7 @@ class TestRetryHardening:
     def test_stdout_used_when_stderr_is_empty_on_failure(self):
         # the observed live failure: exit 1, completely empty stderr -- the
         # error must carry *some* diagnostic content rather than a bare
-        # "(exit 1): " (#38)
+        # "(exit 1): "
         client = ClaudeCliClient()
         with patch("subprocess.run") as run, patch("acezero.utils.claude_cli_client.time.sleep"):
             run.return_value = _fake_completed_process(
@@ -249,7 +249,7 @@ class TestRetryHardening:
     def test_retry_delay_backs_off_between_attempts(self):
         # 3s / 6s / 12s, not three closely-spaced identical delays -- the
         # documented "bare exit 1 under sustained load" class has been
-        # observed to exhaust a flat-delay budget outright (#38)
+        # observed to exhaust a flat-delay budget outright
         client = ClaudeCliClient()
         with patch("subprocess.run") as run, patch("acezero.utils.claude_cli_client.time.sleep") as sleep:
             run.side_effect = FileNotFoundError(2, "No such file or directory", "claude")

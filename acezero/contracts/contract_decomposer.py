@@ -3,8 +3,6 @@
 
 """Contract Decomposer - Breaks user specs into interface contracts.
 
-Bead: acezero-lfu
-
 The decomposer takes natural language requirements and decomposes them
 into discrete function contracts (ContractSpec) that can be executed
 via TDD.

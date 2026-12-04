@@ -1,4 +1,4 @@
-# Issue #116, part 1. Build in two passes:
+# Part 1. Build in two passes:
 #   Pass 1, the architect prompt ([R1]-[R3]):
 #   ace tdd --feature features/extend_existing_module.feature
 #     --impl acezero/contracts/module_architect.py
@@ -21,7 +21,7 @@
 #     --scenario "A retry still sees the source from before the build"
 #     --model openrouter/openai/gpt-6-luna-pro
 #   Pass 2's first run failed 3 of 3 (RED imported tests.test_project_builder,
-#   which the sandbox lacks; see #114); after the spec said so, 3 of 3
+#   which the sandbox lacks); after the spec said so, 3 of 3
 #   built (2026-11-15, $0.07). Review, by hand: existing_code defaults to
 #   None in _build_module, and a module whose last recorded build failed
 #   gets no existing source (its file is a failed attempt; test added).
@@ -31,7 +31,7 @@
 #
 # Today (checked 2026-11-15): a follow-up spec run through `ace project`
 # replans the project. ProjectArchitect sees a structure-only repo map
-# (#101) and reuses the existing module names, but ProjectBuilder then
+# and reuses the existing module names, but ProjectBuilder then
 # rebuilds each module from a new contract. ModuleArchitect sees only the
 # requirement and a CodebaseContext of modules built earlier in the same
 # run (_context_from_built), never the module's own current file, and the

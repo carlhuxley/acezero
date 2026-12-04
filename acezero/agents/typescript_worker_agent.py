@@ -71,10 +71,10 @@ class TypeScriptWorkerAgent:
         self._escalate_after = escalate_after
         self._impl_attempts: dict[str, int] = {}
         # Optional acezero.retrieval.service.InstitutionalKnowledgeService (CGR3),
-        # mirrors WorkerAgent's own retrieval_service (acezero#66).
+        # mirrors WorkerAgent's own retrieval_service.
         # None preserves the unconditional-dump behavior exactly.
         self._retrieval_service = retrieval_service
-        # Real signal for RetrievalContext (acezero#66 gap 2) -- see
+        # Real signal for RetrievalContext -- see
         # WorkerAgent's own fields of the same name for the full rationale.
         self._team_id = team_id
         self._project_id = project_id
@@ -123,7 +123,7 @@ class TypeScriptWorkerAgent:
         test_code: str = "",
     ) -> str:
         """Coordinated SEARCH/REPLACE edit across multiple existing
-        TypeScript files in one GREEN (follow-up to acezero#64).
+        TypeScript files in one GREEN.
         `existing_by_file` maps filename (as it must be referenced in the
         response's '### FILE:' markers) to that file's current content;
         acezero/utils/patcher.py's apply_multi_file_patch() applies the result.
@@ -311,7 +311,7 @@ _TS_CODE_START = re.compile(
 
 def _extract_code(content: str) -> str:
     for lang in ("typescript", "ts", ""):
-        # Closing fence = a line of its own; code may hold ``` in a string (#101).
+        # Closing fence = a line of its own; code may hold ``` in a string.
         pattern = rf"```{lang}\n(.*?)^[ \t]*```[ \t]*$" if lang else r"```\w*\n(.*?)^[ \t]*```[ \t]*$"
         match = re.search(pattern, content, re.DOTALL | re.MULTILINE)
         if match:

@@ -3,7 +3,7 @@
 #           --impl acezero/utils/lint_feedback.py \
 #           --model openrouter/openai/gpt-6-luna-pro
 #
-# Spec lint (#112): tests/test_lint_feedback.py::
+# Spec lint: tests/test_lint_feedback.py::
 # test_lint_prompt_caps_findings_and_reports_remaining_count and
 # test_lint_prompt_lists_mixed_ruff_findings_in_order pin prompts that share
 # their header line with this spec's examples but list other findings; the

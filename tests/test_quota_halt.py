@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#84: a provider quota/session-limit error halts the whole run.
+"""A provider quota/session-limit error halts the whole run.
 
 Before this, ClaudeCliClient retried "You've hit your session limit" four
 times per call and then raised a plain RuntimeError, which the pods, the
@@ -71,7 +71,7 @@ class TestClaudeCliClassification:
         assert run.call_count == _MAX_ATTEMPTS
 
     def test_bare_exit_1_stays_a_transient_runtime_error(self):
-        """#38's empty-output failure under load is not a quota signal."""
+        """An empty-output failure under load is not a quota signal."""
         with patch("subprocess.run", return_value=_proc(1, stdout="", stderr="")), \
                 patch("acezero.utils.claude_cli_client.time.sleep"):
             with pytest.raises(RuntimeError) as excinfo:

@@ -62,7 +62,7 @@ nothing about the code.
   scenario, and each rule it was given is marked helpful when the tests
   pass and harmful when they fail. A rule with more harmful marks than
   helpful ones is among the first replaced.
-- New playbooks start from 19 reviewed rules shipped with the package,
+- New playbooks start from the curated rules shipped with the package,
   not from nothing.
 - Your own fixes feed the same playbook (see
   [Learning from your fixes](#learning-from-your-fixes)).
@@ -82,14 +82,17 @@ generated tests: it lives in `~/.acezero/data/playbooks/<playbook_id>.json`.
 
 ## Install
 
+ACEZero isn't on PyPI yet. Until its first release, install it from a
+clone:
+
 ```bash
-pipx install acezero                 # or: uv tool install acezero
+git clone https://github.com/carlhuxley/acezero.git
+pipx install ./acezero              # or: uv tool install ./acezero
 ```
 
 That puts `ace` (the CLI) and `ace-mcp` (the MCP server) on your PATH in
-their own environment. `pip install acezero` into a virtualenv works too,
-and so does pinning it in a project's dev dependencies. Add extras with
-`pipx install 'acezero[dashboard]'`:
+their own environment. `pip install ./acezero` into a virtualenv works
+too. Add extras with `pipx install './acezero[dashboard]'`:
 
 | Extra | Adds |
 |---|---|
@@ -178,7 +181,8 @@ There is one cycle per scenario. A failed one shows why, for example
 `failed in 1m 12s · 3 GREEN attempts · $0.0110 — GREEN phase failed (TEST_FAILED)`. `Done` means every scenario passed in the
 sandbox; `Incomplete` means at least one did not, and the files hold only
 the cycles that passed. `--no-learn` skips the LEARN phase for a quicker
-first try; leave it off for real work. The `cost` line is the build's
+first try; drop the flag for real work, so ACEZero learns from the build.
+The `cost` line is the build's
 tokens and the cost the model provider reported (see
 [Cost and survival of each build](#cost-and-survival-of-each-build)).
 
@@ -196,6 +200,7 @@ troubleshooting.
 | `ace learn-from-commit <sha> --feature <file>` | Package what ACEZero generated next to what you finally committed, for a judge to review |
 | `ace apply-directive <file>` | Apply a reviewed curation directive to the playbook |
 | `ace dashboard` | Live view of a build running against the same project |
+| `ace watch` | Watch builds in a browser: serves the project's build event logs to a page on 127.0.0.1, live or replayed |
 | `ace view <attempt>` | Inspect an archived simulation attempt, optionally as a video |
 | `ace setup` | Build the Podman sandbox images |
 | `ace-mcp` | Run the MCP server over stdio, for Claude Code and other MCP clients |
@@ -267,10 +272,10 @@ including the cognitive trace, the RED guard, the refactor scope and the
 learning-loop tools, were built or changed by `ace tdd` directly from the
 Gherkin specs in `features/`.
 
-This isn't zero-touch. Every generated implementation was reviewed, and the
-commits record the hand fixes made afterwards: requirements the generated
-tests didn't check, tests fitted too closely to the code, and code that
-didn't meet the project's standards.
+This isn't zero-touch. Generated code is kept only after review, and
+often after fixes by hand: requirements the generated tests didn't check,
+tests fitted too closely to the code, and code that didn't meet the
+project's standards.
 
 Those fixes feed the learning loop. `ace learn-from-commit` packages what
 ACEZero generated next to what was finally committed. A judge (a person, or
@@ -299,10 +304,11 @@ model, not that it will on real hardware.
 client or agent harness can ask ACEZero for guidance from its playbook, or
 have it build features in the sandbox and get back the tested result.
 
-With Claude Code, one command, and nothing to install first:
+With ACEZero installed (see [Install](#install)), one command adds it to
+Claude Code:
 
 ```bash
-claude mcp add acezero -- uvx --from acezero ace-mcp
+claude mcp add acezero -- ace-mcp
 ```
 
 For other clients, the same thing as configuration:
@@ -311,8 +317,8 @@ For other clients, the same thing as configuration:
 {
   "mcpServers": {
     "acezero": {
-      "command": "uvx",
-      "args": ["--from", "acezero", "ace-mcp"]
+      "command": "ace-mcp",
+      "args": []
     }
   }
 }

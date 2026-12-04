@@ -3,8 +3,6 @@
 
 """Contract Schema - YAML specification for interface contracts.
 
-Bead: acezero-lfu
-
 The contract.yml format defines interface data:
 - Function signatures
 - Test cases (input → expected)

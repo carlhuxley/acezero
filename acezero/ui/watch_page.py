@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""The page `ace watch` serves (#128 pass 3).
+"""The page `ace watch` serves.
 
 One HTML document with inline style and script, nothing loaded from
 elsewhere, so it works under watch_server's Content-Security-Policy

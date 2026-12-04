@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for PodmanRunner (acezero-k3o).
+"""Tests for PodmanRunner.
 
 Unit tests run without Podman. Integration tests are skipped when
 podman is not in PATH via the shared_podman_runner session fixture.
@@ -136,6 +136,25 @@ def test_send_pulse_failing_code_returns_nonzero_exit(shared_podman_runner, tmp_
     assert result.exit_code != 0
 
 
+# features/pulse_verdict.feature: code under test that ends the pytest
+# process with code 0 next to a failing test must not turn the pulse green.
+@pytest.mark.parametrize("ender", [
+    "from pathlib import os\n    os._exit(0)",
+    "import pytest\n    pytest.exit('done', returncode=0)",
+], ids=["os_exit", "pytest_exit"])
+def test_send_pulse_early_exit_with_code_zero_still_fails(shared_podman_runner, ender):
+    files = {
+        "test_forced.py": (
+            "def test_fails():\n    assert False\n\n"
+            f"def test_ends_run():\n    {ender}\n"
+        ),
+    }
+    result = shared_podman_runner.send_pulse(files)
+    assert result.exit_code != 0
+    assert result.stderr.startswith("verdict check failed: ")
+    assert "ACE-VERDICT" not in result.stdout
+
+
 def test_send_pulse_populates_h_executed(shared_podman_runner, tmp_path):
     files = {"pulse_code.py": "def test_ping():\n    assert True\n"}
     result = shared_podman_runner.send_pulse(files)
@@ -144,7 +163,7 @@ def test_send_pulse_populates_h_executed(shared_podman_runner, tmp_path):
 
 
 def test_send_pulse_broadcasts_incremental_chunk_events(shared_podman_runner, tmp_path):
-    # End-to-end proof (issue #77) that _run_streaming's chunk broadcasts
+    # End-to-end proof that _run_streaming's chunk broadcasts
     # reach all the way through a REAL podman exec subprocess, not just the
     # unit-level test against a plain local python subprocess.
     files = {"test_ping.py": "def test_ping():\n    assert True\n"}

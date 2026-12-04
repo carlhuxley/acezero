@@ -494,7 +494,7 @@ class LLMClient:
                 # OpenRouter requires an explicit max_tokens. Reasoning-capable
                 # models (DeepSeek, gpt-6-luna, ...) spend it on hidden
                 # reasoning before emitting `content`; at 4096, gpt-6-luna
-                # truncated every RED/GREEN reply of a #101 run. Billing is
+                # truncated every RED/GREEN reply of one run. Billing is
                 # per generated token, so a higher cap costs nothing extra.
                 "max_tokens": max_tokens or _OPENROUTER_DEFAULT_MAX_TOKENS,
                 # Keeps reasoning text out of the response (nothing here reads
@@ -536,7 +536,7 @@ class LLMClient:
                         else:
                             # A non-empty completion that hit max_tokens is not a
                             # success -- it's a silently truncated document (e.g.
-                            # CONTEXT.md cut off mid-sentence, acezero#44).
+                            # CONTEXT.md cut off mid-sentence).
                             # Never accept it; treat exactly like content=None so
                             # it retries/falls back instead of being written out.
                             last_error = RuntimeError(

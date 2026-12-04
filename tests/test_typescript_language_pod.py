@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for TypeScriptLanguagePod's multi-file GREEN (follow-up to
-acezero#64/#68). No dedicated test file existed for this pod before
+"""Tests for TypeScriptLanguagePod's multi-file GREEN. No dedicated test file existed for this pod before
 this -- it was previously only exercised indirectly via
 tests/test_polyglot_pod_builder.py, tests/test_polyglot_tdd_runner.py, and
 tests/test_mcp_build_feature_language.py.
@@ -189,7 +188,7 @@ class TestRunGreenMultiFile:
         assert result.error.startswith("PATCH_APPLY_FAILED:")
 
     def test_a_new_cycle_gets_a_fresh_budget_and_escalation_names_the_reason(self, tmp_path):
-        # #80: the failure count was pod-wide and only reset on success, so
+        # the failure count was pod-wide and only reset on success, so
         # one exhausted cycle escalated every later cycle with zero attempts.
         s1 = make_multi_file_spec(tmp_path, cycle=2)
         _write_multi_file_ts_targets(s1)

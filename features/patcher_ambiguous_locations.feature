@@ -67,7 +67,8 @@
 #        scope names: the dotted chain of class/def/async def names, as in
 #        part 1's "line <L>, in <qualname>", found by ast.parse of the text
 #        being patched (after earlier blocks), spanning lines
-#        lineno..end_lineno of that node (its decorators are outside it).
+#        lineno..end_lineno of that node (from part 5, [R12], the region
+#        starts at its first decorator instead).
 #        Inside that region: one exact match is replaced there; several
 #        raise the ambiguous error, counting and listing only the matches
 #        in the region, with "in the file" in its first line replaced by
@@ -87,7 +88,8 @@
 #   [R4] outline(source: str) -> str, public: one line per class, def and
 #        async def, in file order, each "<kind> <name>  (lines <start>-<end>)\n"
 #        with kind "class", "def" or "async def", start/end the node's
-#        lineno/end_lineno, indented two spaces per enclosing class or def.
+#        lineno/end_lineno (from part 5, [R12], start is the first
+#        decorator's line), indented two spaces per enclosing class or def.
 #        "" when source does not parse or has none. Never raises.
 #   [R5] apply_multi_file_patch honours scopes: a "### IN:" line inside a
 #        "### FILE:" section scopes the block after it in that file, and an
@@ -102,7 +104,7 @@
 #        line ..." and the SEARCH text. Part 1's exact-layout test,
 #        test_ambiguous_error_message_is_laid_out_exactly_as_specified in
 #        tests/test_patcher_ambiguous_locations.py, was updated by hand to
-#        match (2026-11-12, #104); before that, building [R6] broke it.
+#        match (2026-11-12); before that, building [R6] broke it.
 #
 # Not in scope: prompts (features/worker_agent.feature tells GREEN about
 # "### IN:" and gives it each file's outline); scopes for non-Python files;
@@ -169,11 +171,11 @@
 #     --model openrouter/openai/gpt-6-luna-pro
 #
 # ---------------------------------------------------------------------------
-# Part 4 (spec 2026-11-21, after #139): a scope may be a method's short
+# Part 4 (spec 2026-11-21): a scope may be a method's short
 # name when only one def or class has it.
 #
 # Today (checked 2026-11-21 at an earlier commit): _scope_ranges matches a scope only
-# against each definition's full dotted name. #139 gave single-file GREEN
+# against each definition's full dotted name. worker_agent.feature gave single-file GREEN
 # the outline, which shows methods indented under their class by their
 # short names ("  def _run_green_impl  (lines 383-521)"). In the
 # pod_phase_events build of 2026-11-21 (.ace/runs/
@@ -225,6 +227,94 @@
 #       PatchError, SearchReplaceBlock, apply_multi_file_patch, apply_patch,
 #       apply_search_replace_blocks, outline, parse_search_replace_blocks,
 #   )
+#
+# ---------------------------------------------------------------------------
+# Part 5 (spec 2026-11-26): a def's or class's decorators are part of
+# it.
+#
+# Today (checked 2026-11-26): every place the patcher finds defs and
+# classes (_scope_ranges, _ambiguous_locations, _scope_outline) takes a
+# node's lines as lineno..end_lineno, and lineno is the "def" or "class"
+# line, below any decorators. So a scoped block whose SEARCH starts at a
+# decorator is never inside its scope. A build on 2026-11-26 needed a
+# "@dataclass" class deleted from a module; GREEN wrote "### IN: <class>"
+# with SEARCH starting "@dataclass", and two scenarios each failed after
+# 3 attempts with "SEARCH text not found in <class>, even fuzzily (best
+# match ratio 0.00 < 0.85)".
+#
+# acezero/utils/patcher.py, pure, stdlib only:
+#   [R12] A def's, async def's or class's first line is its first
+#        decorator's line when it has decorators (the smallest lineno in
+#        node.decorator_list), otherwise its lineno; its last line is
+#        end_lineno as today. Every use of a definition's lines takes that
+#        first line: the region a scoped block is matched in (exact and
+#        fuzzy), the "line <L>, in <qualname>" locations (a match on a
+#        decorator line is in that definition), outline()'s
+#        "(lines <start>-<end>)", the redefinition error's "at lines ..."
+#        and the short-name error's "(line <L>)".
+#   [R13] Unchanged for definitions without decorators, and for blocks
+#        without a scope apart from the locations their errors list.
+#
+# Build (part 5 only):
+#   ace tdd --feature features/patcher_ambiguous_locations.feature
+#     --impl acezero/utils/patcher.py
+#     --test tests/test_patcher_decorated_scope.py
+#     --scenario "A scoped block can edit a def's decorator"
+#     --scenario "A scoped block can delete a whole decorated class"
+#     --scenario "The outline starts a decorated def at its first decorator"
+#     --scenario "A match on a decorator line is in that def"
+#     --scenario "The redefinition error gives each def's first decorator line"
+#     --model openrouter/openai/gpt-6-luna-pro
+#
+# Testing strategy for part 5: tests/test_patcher_decorated_scope.py, pure
+# functions on literal strings given in each scenario (not the
+# Background); results and messages compared with == or in. Same imports
+# as part 4.
+#
+# ---------------------------------------------------------------------------
+# Part 6 (spec 2026-11-27): a scoped block can take in the blank lines
+# after its definition.
+#
+# Today (checked 2026-11-27): a scoped block's region ends at the
+# definition's end_lineno. A SEARCH that copies a whole class and the
+# blank lines after it, the natural way to delete the class, runs past
+# the region, so it is never an exact match and no fuzzy window fits
+# either. The error then says "SEARCH text not found in C, even fuzzily
+# (best match ratio 0.00 < 0.85)" and "It does occur outside C:\n  line 4,
+# in C", which contradicts itself. A build on 2026-11-27 lost a scenario
+# after 3 GREEN attempts, all with this error.
+#
+# acezero/utils/patcher.py, pure, stdlib only:
+#   [R14] A scoped block's region (exact and fuzzy matching) runs from the
+#        definition's first line (R12) to the end of the last blank line
+#        that follows its end_lineno before the next non-blank line or
+#        the end of the file. A blank line is one that is empty or only
+#        spaces and tabs. Only that region grows: outline()'s
+#        "(lines <start>-<end>)", the "line <L>, in <qualname>" locations
+#        and every line number in an error are as today.
+#   [R15] When the SEARCH text occurs exactly at a position inside a
+#        scope's region but runs on past that region's end, the
+#        not-found error for that scope lists it under
+#        "It starts in <scope> but runs on past it and the blank lines after it:\n"
+#        in part 1's "  line <L>, in <qualname>\n" form, instead of under
+#        "It does occur outside <scope>:". Matches that start outside the
+#        region stay under "It does occur outside <scope>:". The first
+#        line of the error is as today.
+#
+# Build (part 6 only):
+#   ace tdd --feature features/patcher_ambiguous_locations.feature
+#     --impl acezero/utils/patcher.py
+#     --test tests/test_patcher_scope_trailing_blanks.py
+#     --scenario "A scoped block can delete a class and the blank lines after it"
+#     --scenario "The blank lines after a def at the end of the file are in its scope"
+#     --scenario "A near match with the blank lines after a def is found fuzzily"
+#     --scenario "A SEARCH that runs on into the next def says so"
+#     --model openrouter/openai/gpt-6-luna-pro
+#
+# Testing strategy for part 6: tests/test_patcher_scope_trailing_blanks.py,
+# pure functions on literal strings given in each scenario (not the
+# Background); results and messages compared with == or in. Same imports
+# as part 4.
 
 Feature: Ambiguous SEARCH errors say where each match is
   As the model retrying a rejected SEARCH/REPLACE patch
@@ -470,3 +560,70 @@ Feature: Ambiguous SEARCH errors say where each match is
     Given the text being patched is "def f():\n    return 1\n\n\ndef f():\n    return 2\n"
     When apply_search_replace_blocks(text, [SearchReplaceBlock(search="    return 2", replace="    return 3", scope="f")]) is called
     Then a PatchError is raised with message "block 1/1: f names 2 definitions, at lines 1, 5 -- it must name exactly one"
+
+  # --- Part 5: a def's or class's decorators are part of it ---------------
+
+  @rule-R12
+  Scenario: A scoped block can edit a def's decorator
+    Given the text being patched is "import functools\n\n\n@functools.cache\ndef f():\n    return 1\n\n\n@functools.cache\ndef g():\n    return 2\n"
+    When apply_patch(text, "### IN: g\n<<<<<<< SEARCH\n@functools.cache\ndef g():\n=======\ndef g():\n>>>>>>> REPLACE\n") is called
+    Then it succeeds
+    And the code == text.replace("@functools.cache\ndef g():", "def g():")
+    And the code still contains "@functools.cache\ndef f():"
+
+  @rule-R12
+  Scenario: A scoped block can delete a whole decorated class
+    Given the text being patched is "from dataclasses import dataclass\n\n\n@dataclass\nclass D:\n    x: int\n\n\ndef keep():\n    return 1\n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="@dataclass\nclass D:\n    x: int\n", replace="", scope="D")]) is called
+    Then the result is "from dataclasses import dataclass\n\n\n\n\ndef keep():\n    return 1\n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="@dataclas\nclass D:\n    x: int\n", replace="", scope="D")]) is called
+    Then the result is "from dataclasses import dataclass\n\n\n\n\ndef keep():\n    return 1\n"
+
+  @rule-R12 @rule-R13
+  Scenario: The outline starts a decorated def at its first decorator
+    Given the text being patched is "import functools\n\n\n@functools.cache\ndef f():\n    return 1\n\n\n@functools.cache\ndef g():\n    return 2\n"
+    When outline(text) is called
+    Then the result is "def f  (lines 4-6)\ndef g  (lines 9-11)\n"
+    And outline("def h():\n    pass\n") is "def h  (lines 1-2)\n"
+
+  @rule-R12
+  Scenario: A match on a decorator line is in that def
+    Given the text being patched is "import functools\n\n\n@functools.cache\ndef f():\n    return 1\n\n\n@functools.cache\ndef g():\n    return 2\n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="@functools.cache\n", replace="")]) is called
+    Then a PatchError is raised whose message contains "  line 4, in f\n  line 9, in g\n"
+    And the message does not contain "at module level"
+
+  @rule-R12
+  Scenario: The redefinition error gives each def's first decorator line
+    Given the text being patched is "@a\n@b\ndef f():\n    pass\n\n\n@a\ndef f():\n    pass\n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="    pass", replace="    return", scope="f")]) is called
+    Then a PatchError is raised with message "block 1/1: f names 2 definitions, at lines 1, 7 -- it must name exactly one"
+
+  # --- Part 6: a scoped block can take in the blank lines after its def ---
+
+  @rule-R14
+  Scenario: A scoped block can delete a class and the blank lines after it
+    Given the text being patched is "import x\n\n\nclass C:\n    a = 1\n    b = 2\n\n\ndef f():\n    pass\n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="class C:\n    a = 1\n    b = 2\n\n\n", replace="", scope="C")]) is called
+    Then the result is "import x\n\n\ndef f():\n    pass\n"
+    And outline(text) is "class C  (lines 4-6)\ndef f  (lines 9-10)\n"
+
+  @rule-R14
+  Scenario: The blank lines after a def at the end of the file are in its scope
+    Given the text being patched is "def f():\n    return 1\n\n  \n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="def f():\n    return 1\n\n  \n", replace="def f():\n    return 2\n", scope="f")]) is called
+    Then the result is "def f():\n    return 2\n"
+
+  @rule-R14
+  Scenario: A near match with the blank lines after a def is found fuzzily
+    Given the text being patched is "import x\n\n\nclass C:\n    a = 1\n    b = 2\n\n\ndef f():\n    pass\n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="class C:\n    a = 1\n    b = 3\n\n\n", replace="", scope="C")]) is called
+    Then the result is "import x\n\n\ndef f():\n    pass\n"
+
+  @rule-R14 @rule-R15
+  Scenario: A SEARCH that runs on into the next def says so
+    Given the text being patched is "import x\n\n\nclass C:\n    a = 1\n    b = 2\n\n\ndef f():\n    pass\n"
+    When apply_search_replace_blocks(text, [SearchReplaceBlock(search="    b = 2\n\n\ndef f():\n", replace="", scope="C")]) is called
+    Then a PatchError is raised whose first line starts with "block 1/1: SEARCH text not found in C, even fuzzily"
+    And its message contains "It starts in C but runs on past it and the blank lines after it:\n  line 6, in C\n"
+    And the message does not contain "It does occur outside C"

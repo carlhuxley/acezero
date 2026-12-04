@@ -6,7 +6,6 @@ import shutil
 
 import pytest
 
-
 # A test marked `live` calls a real model (the claude CLI). Its result depends
 # on the model's reply, so it may fail when nothing is wrong; it runs only
 # when asked, with ACE_LIVE_TESTS=1, and never blocks the export or CI.
@@ -76,8 +75,6 @@ def shared_sim_podman_runner():
     runner.stop()
 
 
-
-
 @pytest.fixture
 def trace_state():
     """A StateTracer (features/state_tracer.feature): trace_state.expect(func,
@@ -98,3 +95,92 @@ def no_ruff_unless_asked(monkeypatch):
     end. Tests never pick up whatever ruff is on PATH; the ones that test it
     (tests/test_lint_feedback_wiring.py) set it explicitly."""
     monkeypatch.setattr("acezero.utils.ruff_runner._ruff", lambda project_root: None)
+
+
+@pytest.fixture
+def mi_impl():
+    """IMPL from features/missing_test_imports.feature: the module under test
+    ("policy") for add_missing_imports. It imports re and defines LIMIT, glob
+    and decide. A fixture, so generated tests never import or redefine it."""
+    return "import re\n\nLIMIT = 3\nglob = 1\n\n\ndef decide(x):\n    return x\n"
+
+
+@pytest.fixture
+def mi_siblings():
+    """SIBLINGS from features/missing_test_imports.feature: testkit imports
+    copy and defines snapshot and make; helpers defines make, only_here and
+    decide; broken does not parse. A fresh dict for every test."""
+    return {
+        "testkit": "import copy\n\n\ndef snapshot(v):\n    return copy.deepcopy(v)\n\n\ndef make():\n    return {}\n",
+        "helpers": "def make():\n    return {}\n\n\ndef only_here():\n    return None\n\n\ndef decide(x):\n    return None\n",
+        "broken": "def only_here(:\n",
+    }
+
+
+@pytest.fixture
+def mi_stdlib():
+    """STDLIB from features/missing_test_imports.feature: the standard-library
+    names add_missing_imports is told about. fakestd is not real and string,
+    which is, is left out, so only this set can decide."""
+    return frozenset({"copy", "itertools", "json", "re", "textwrap", "fakestd"})
+
+
+# features/plugins.feature: stand-ins for importlib.metadata entry points,
+# imported by tests/test_plugins.py (`from tests.conftest import
+# FakeEntryPoint, fake_entry_points`). Hand-written glue, so the build's
+# generated test never has to define them itself.
+class FakeEntryPoint:
+    """An entry point with a .name whose .load() returns value, or raises
+    error when one is given."""
+
+    def __init__(self, name, value=None, error=None):
+        self.name = name
+        self.value = value
+        self.error = error
+
+    def load(self):
+        if self.error is not None:
+            raise self.error
+        return self.value
+
+
+def fake_entry_points(*eps):
+    """A stand-in for an entry_points(group) function: returns list(eps)
+    and records each group asked for in its .groups list."""
+
+    def entry_points(group):
+        entry_points.groups.append(group)
+        return list(eps)
+
+    entry_points.groups = []
+    return entry_points
+
+
+# features/model_router_plugin.feature: the project and the MCP tools its
+# generated test drives, as hand-written glue so the test never defines
+# its own fixtures.
+@pytest.fixture
+def routing_config(tmp_path):
+    """A ProjectConfig for a tmp project with src/ and tests/."""
+    from acezero.cli.config import ProjectConfig
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "tests").mkdir()
+    return ProjectConfig(
+        project_root=tmp_path,
+        test_dir=tmp_path / "tests",
+        src_dir=tmp_path / "src",
+        playbook_id="test-project",
+        max_iterations=5,
+    )
+
+
+@pytest.fixture
+def routing_tools(tmp_path):
+    """ACETools whose audit client writes to a tmp SQLite file."""
+    from acezero.audit.local_client import LocalAuditClient
+    from acezero.mcp.tools import ACETools
+
+    tools = ACETools(playbook_id="pb1")
+    tools._audit = LocalAuditClient(database_url=f"sqlite:///{tmp_path}/audit.db")
+    return tools

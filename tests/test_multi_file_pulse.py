@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for multi-file pulse interface (acezero-pz5).
+"""Tests for multi-file pulse interface.
 
 Verifies that pulse() accepts dict[str, str] mapping filename → content,
 writes all files to a shared workspace, and runs pytest across them.

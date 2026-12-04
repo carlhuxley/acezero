@@ -11,21 +11,20 @@
 # - scan(src_root, repo_root) resolves a dotted import only against the
 #   repo root (_module_to_relpath: "a.b" -> <repo>/a/b.py). A project that
 #   imports through its source root, run with PYTHONPATH=src (ACE's
-#   `sandbox_layout: flat`), gets no edges at all: sample-judge scans to 17
+#   `sandbox_layout: flat`), gets no edges at all: one such project scans to 17
 #   modules and 0 edges ("from discovery_tree import DiscoveryTree" looks
 #   for <repo>/discovery_tree.py), and its saved
-#   .ace/architecture_graph.json has 0 edges too. acezero and
-#   sample-backend import "from src.x import ..." and scan correctly
-#   (sample-backend: 6 modules, 4 edges). RepoMap's own resolver
+#   .ace/architecture_graph.json has 0 edges too. Projects that import
+#   "from src.x import ..." scan correctly (one: 6 modules, 4 edges). RepoMap's own resolver
 #   (acezero/utils/repo_map.py, _Index) already accepts both styles.
 # - RED and GREEN never see which modules import the one they change.
-#   collaborator_context (acezero/cli/factory.py, #83) gives them the target's,
+#   collaborator_context (acezero/cli/factory.py) gives them the target's,
 #   the --edit files' and the feature's own imports; RepoMap adds a
 #   module's importers, but only for the planner (IncrementalPlanner,
 #   ProjectArchitect). So GREEN can change a signature without seeing a
 #   call site.
-# - The saved graph is not used for this: it exists only where the
-#   pre-commit hook (acezero) or `ace project` wrote it, and goes
+# - The saved graph is not used for this: it exists only where a
+#   pre-commit hook or `ace project` wrote it, and goes
 #   stale while GREEN edits files. scan() reads the whole of ACE's src/ in
 #   a fraction of a second, so the neighbourhood is always computed live.
 #
@@ -65,8 +64,8 @@
 #     and within the same _COLLABORATOR_CONTEXT_BUDGET, so callers are the
 #     first thing dropped when it is full. A scan error leaves the context
 #     as it is today.
-#   - Regenerate sample-judge's .ace/architecture_graph.json once (its saved
-#     graph has 0 edges).
+#   - Regenerate the flat-layout project's .ace/architecture_graph.json
+#     once (its saved graph has 0 edges).
 #   - Tests: tests/test_dependency_graph_wiring.py, by hand.
 #
 # Not here:

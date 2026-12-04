@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for TokenEfficiencyReporter (acezero-k8t)."""
+"""Tests for TokenEfficiencyReporter."""
 import pytest
 
 from acezero.agents.language_pod import TokenUsage

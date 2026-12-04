@@ -72,7 +72,7 @@
 #   - acezero/agents/podman_runner.py, PodmanRunner.trace_functions(files,
 #     test_ids, targets) -> str: writes files plus the plugin (as
 #     _ace_calltrace.py) as send_pulse does, then runs
-#     `python -B -m pytest -q -p no:cacheprovider -p _ace_calltrace
+#     `python -B -P -m pytest -q -p no:cacheprovider -p _ace_calltrace
 #     --timeout=<as send_pulse> /workspace/<id>...` in send_pulse's workdir
 #     with PYTHONPATH=/workspace and ACE_TRACE_FILES set to targets; no
 #     bandit; the exec limited to 120 seconds by `timeout` inside the

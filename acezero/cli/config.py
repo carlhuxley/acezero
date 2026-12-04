@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -15,17 +14,8 @@ except ImportError:
     yaml = None  # type: ignore[assignment]
 
 _VALID_SCOPES = {"local", "global", "both"}
-# "dream" needs the LearnGate, an optional package; without it only
-# "standard" is accepted.
-_DREAM_GATE_MODULE = "acezero.core.curator.learn_gate"
 _TEST_DIR_CANDIDATES = ["tests", "test"]
 _SRC_DIR_CANDIDATES = ["src", "lib"]
-
-
-def _valid_curator_modes() -> tuple[str, ...]:
-    if importlib.util.find_spec(_DREAM_GATE_MODULE) is None:
-        return ("standard",)
-    return ("standard", "dream")
 
 
 @dataclass
@@ -39,7 +29,7 @@ class ProjectConfig:
     max_iterations: int = 20
     team_id: str | None = None
     # "<provider>/<model>" refs. With 2+, build_agent() routes the run to one
-    # of them via the AdaptiveBroker (audit-history-driven); with 0 or 1 the
+    # of them via the model router plugin; with 0 or 1 the
     # single configured model / ACE default is used unchanged.
     candidate_models: list[str] = field(default_factory=list)
     # Per-cycle model routing (features/per_cycle_model_routing.feature):
@@ -52,7 +42,7 @@ class ProjectConfig:
     ladder_max_attempts: int = 4
     ladder_min_samples: int = 5
     ladder_threshold: float = 0.5
-    # Per-role "<provider>/<model>" refs for `ace project` (issue #40). Empty
+    # Per-role "<provider>/<model>" refs for `ace project`. Empty
     # string means "not configured" -- cmd_project resolves the fallback
     # chain (architect/worker fall back to the routed/default base model,
     # repair falls back to worker_model, escalation has no fallback and
@@ -64,12 +54,12 @@ class ProjectConfig:
     worker_model: str = ""
     repair_model: str = ""
     escalation_model: str = ""
-    # #55: opt-in SEARCH/REPLACE-block GREEN patching (acezero/utils/patcher.py)
+    # opt-in SEARCH/REPLACE-block GREEN patching (acezero/utils/patcher.py)
     # instead of whole-file regeneration, once an implementation already
     # exists to patch against. Strictly additive -- False preserves today's
     # whole-file-regeneration behavior unchanged.
     diff_editing: bool = False
-    # #66: opt-in CGR3 context-aware retrieval (acezero/retrieval/service.py)
+    # opt-in CGR3 context-aware retrieval (acezero/retrieval/service.py)
     # instead of WorkerAgent dumping every strategies_and_hard_rules bullet
     # into every prompt unconditionally. Off by default -- a real playbook
     # (one of ACE's own, checked 2026-10) already has 99 bullets in that one
@@ -85,18 +75,15 @@ class ProjectConfig:
     # features/lint_feedback.feature: show REFACTOR ruff's findings on the
     # module each cycle (advice only; findings never fail a phase).
     lint_in_cycle: bool = False
-    # #64: existing files `ace tdd --edit` lets GREEN patch alongside the
+    # existing files `ace tdd --edit` lets GREEN patch alongside the
     # feature's own implementation file (PodSpec.extra_target_files).
     # CLI-only, not read from .ace/config.yaml -- which files a coordinated
     # edit touches is a per-build decision, not a project-wide setting.
     edit_files: list[Path] = field(default_factory=list)
-    # LEARN-phase routing: "standard" applies Curator output directly
-    # (today's behavior); "dream" gates every proposed rule through
-    # DreamCurator's offline regression check first (LearnGate). dream mode
-    # requires dream_engine: "uplift" for the built-in UpliftProxyEngine
-    # (#79), or a "package.module:attr" import path to a zero-arg callable
-    # returning a DreamEngine (evaluate(rule, audit_db_path) ->
-    # {"regressions", "improvements"}).
+    # LEARN-phase routing: "standard" is core's own mode; other modes come
+    # from the acezero.curator_modes plugin point and check their own settings.
+    # dream_engine is read for a mode that needs an engine import path
+    # ("package.module:attr").
     curator_mode: str = "standard"
     dream_engine: str = ""
     # Sandbox staging: "flat" (default) mounts every file by basename;
@@ -110,7 +97,7 @@ class ProjectConfig:
     sandbox_packages: list[str] = field(default_factory=list)
     import_allow: list[str] = field(default_factory=list)
     allowed_packages: list[str] = field(default_factory=list)
-    # Issue #115: the module run as `python <entry>.py`. When set, `ace
+    # the module run as `python <entry>.py`. When set, `ace
     # project` requires it to have a top-level main block and assembly runs
     # it as a script. Empty: no entry-module checks.
     entry: str = ""
@@ -147,7 +134,10 @@ class ProjectConfig:
         playbook_id = raw.get("playbook_id", project_root.name)
 
         curator_mode = raw.get("curator_mode", "standard")
-        valid_modes = _valid_curator_modes()
+        from acezero import plugins
+
+        registered_modes = plugins.curator_modes()
+        valid_modes = ("standard", *registered_modes)
         if curator_mode not in valid_modes:
             raise ValueError(
                 f"curator_mode must be one of {valid_modes}, got {curator_mode!r}"
@@ -168,12 +158,6 @@ class ProjectConfig:
             if problems:
                 raise ValueError("license_header: " + "; ".join(problems))
             license_header = list(license_header)
-        if curator_mode == "dream" and dream_engine != "uplift" and ":" not in dream_engine:
-            raise ValueError(
-                "curator_mode 'dream' requires dream_engine: 'uplift' (the built-in "
-                "UpliftProxyEngine) or '<package.module>:<attr>' (a zero-arg factory "
-                f"returning a DreamEngine), got {dream_engine!r}"
-            )
 
         test_dir = _detect_dir(project_root, _TEST_DIR_CANDIDATES, default="tests")
         src_dir = _src_dir(project_root, raw)
@@ -213,7 +197,7 @@ class ProjectConfig:
             for ref in model_ladder:
                 _validate_model_ref("model_ladder", ref)
 
-        return cls(
+        config = cls(
             project_root=project_root,
             test_dir=test_dir,
             src_dir=src_dir,
@@ -245,6 +229,12 @@ class ProjectConfig:
             entry=entry,
             license_header=license_header,
         )
+
+        if curator_mode != "standard":
+            mode = registered_modes[curator_mode]
+            if hasattr(mode, "validate"):
+                mode.validate(config)
+        return config
 
 
 def _validate_model_ref(field_name: str, value: object) -> str:

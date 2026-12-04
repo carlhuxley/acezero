@@ -351,7 +351,7 @@ class TestPlaybookBullets:
         assert "keep search speed above the friction threshold" in prompt
 
     def test_retrieval_service_present_uses_its_apply_list_not_the_full_playbook(self, tmp_path):
-        # acezero#66: a configured retrieval_service (CGR3) takes
+        # a configured retrieval_service (CGR3) takes
         # priority over the unconditional multi-section dump, even when a
         # playbook_manager is ALSO set.
         from acezero.retrieval.schemas import KnowledgeResponse, RankedBullet
@@ -398,7 +398,7 @@ class TestPlaybookBullets:
         assert args[0] == "Track a target without violating limits"
 
     def test_retrieval_service_receives_a_populated_retrieval_context(self, tmp_path):
-        # acezero#66 gap 2: context=None meant CGR3's team/tech_stack/
+        # context=None meant CGR3's team/tech_stack/
         # project scoring dimensions never had anything real to score against.
         from acezero.retrieval.schemas import KnowledgeResponse, RetrievalContext
 

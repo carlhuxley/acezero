@@ -3,8 +3,6 @@
 
 """Tests for contract.yml schema - interface data specification.
 
-Bead: acezero-lfu
-
 The contract schema defines:
 - Function signatures
 - Test cases (input → expected)

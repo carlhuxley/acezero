@@ -11,11 +11,11 @@
 # Today (checked 2026-10-30):
 # - `ace tdd` picks one model per build. build_agent (acezero/cli/factory.py)
 #   calls _route_llm once, before the first cycle, choosing among
-#   config.candidate_models with the AdaptiveBroker; `--model` skips
+#   config.candidate_models with the model router; `--model` skips
 #   routing entirely. Every cycle uses that one client.
 # - task_type is hard-coded "python", so a model's whole history counts
 #   the same for every cycle.
-# - TDDCycleRunner already has a repair-ceiling escalation (#40): one extra
+# - TDDCycleRunner already has a repair-ceiling escalation: one extra
 #   GREEN attempt on escalation_model after max_green_attempts. Only `ace
 #   project` wires it; `ace tdd` never does. When it rescues a cycle,
 #   CYCLE_COMPLETED and PATTERN_LEARNED are still emitted with the base
@@ -106,11 +106,11 @@
 #     skipped, plan}.
 #   - TDDCycleRunner, given a plan and the rung clients: RED on the start
 #     model; GREEN attempt k on plan[k] (the pod's worker llm_client swapped
-#     per attempt, as #40's escalation does); an abort still stops at once;
+#     per attempt, as repair-ceiling escalation does); an abort still stops at once;
 #     REFACTOR on the model that passed GREEN. CYCLE_COMPLETED carries
 #     attribution(...) and task_type, with actor_id = its "model";
 #     PATTERN_LEARNED payloads carry "model" (the GREEN model whose code the
-#     Reflector learned from). The #40 escalation is not used when a plan
+#     Reflector learned from). Repair-ceiling escalation is not used when a plan
 #     is given.
 #   - `--model REF` pins the build: plan = [REF] * max_green_attempts,
 #     today's behaviour, but CYCLE_COMPLETED still carries attribution.

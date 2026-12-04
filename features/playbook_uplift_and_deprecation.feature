@@ -6,11 +6,10 @@
 # fresh {stem}.py/test_{stem}.py pair). See tests/test_reliability.py and
 # tests/test_playbook_manager.py for the real pytest coverage.
 #
-# This is acezero's half of a two-repo split: sample-judge's own
-# audit_ingestion_and_pruning_driver.feature consumes what this produces
-# (the uplift computation and the deprecation event) from the outside, via
-# acezero's real SQLite-backed AuditStore -- it never needs to know
-# about DiscoveryTree/ReplayEnvironment, which stay in sample-judge.
+# This is ACE's half of a two-part split: an external judge consumes what
+# this produces (the uplift computation and the deprecation event) from the
+# outside, via ACE's real SQLite-backed AuditStore -- ACE never needs to
+# know about the judge's own replay machinery.
 
 Feature: Playbook bullet causal uplift and deprecation
   As a playbook maintainer

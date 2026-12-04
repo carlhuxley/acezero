@@ -1,9 +1,9 @@
-# Superseded in part by features/green_no_whole_file.feature (#113 part 2):
+# Superseded in part by features/green_no_whole_file.feature:
 # reaching the threshold now escalates instead of falling back to
 # whole-file generation, so [R2]'s WARNING and the fallback in [R1] no
 # longer happen; its tests were updated by hand in that spec's commit.
 #
-# Issue #113, part 1. Built 6 of 6 (2026-11-14, $0.11; 2 built in 1 GREEN
+# Part 1. Built 6 of 6 (2026-11-14, $0.11; 2 built in 1 GREEN
 # attempt each, 4 already satisfied). Review: the tests build pods inline
 # instead of reusing make_patch_pod, and the multi-file test uses a made-up
 # "<<<<<<< FILE:" header rather than "### FILE:"; kept, both still pin the
@@ -13,7 +13,7 @@
 #     --model openrouter/openai/gpt-6-luna-pro
 #
 # Give single-file GREEN a fresh patch budget each cycle, as multi-file GREEN
-# already has (#80), and log when it falls back to whole-file generation.
+# already has, and log when it falls back to whole-file generation.
 #
 # Today (checked 2026-11-14), acezero/agents/python_language_pod.py:
 # - _run_green_impl's single-file path uses a SEARCH/REPLACE patch only
@@ -56,7 +56,7 @@
 # The multi-file scenario uses make_multi_file_pod, make_multi_file_spec and
 # _write_multi_file_targets from the same file.
 #
-# Not in scope: #113 part 2 (whether to fall back to whole-file at all on a
+# Not in scope: part 2 (whether to fall back to whole-file at all on a
 # large file) and part 3 (applying one SEARCH block at every match).
 
 Feature: Single-file GREEN gets a fresh patch budget each cycle

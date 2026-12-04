@@ -1,4 +1,4 @@
-# Issue #128 pass 1: the build event log, a module on its own. Nothing
+# Pass 1: the build event log, a module on its own. Nothing
 # calls it yet; pass 2 wires it into ace tdd, pass 3 is ace watch.
 # First run (2026-11-18): 10 of 10 ($0.14, 3 already satisfied). Review:
 # GREEN added an off-spec public append(kind, **fields) writing a second
@@ -15,7 +15,7 @@
 #     --test tests/test_build_events.py
 #     --model openrouter/openai/gpt-6-luna-pro
 #
-# 2026-11-19 (#128 pass 2d): KINDS gains "scenario_start" and
+# 2026-11-19: KINDS gains "scenario_start" and
 # "scenario_end", so the log says which scenario of how many is running
 # and how each ended (ace watch's progress count), and "build_step", for
 # the steps before the first scenario and after the last. Delete
@@ -122,7 +122,7 @@
 #        defaults and annotations as written there (compared with
 #        ast.unparse). emit and close return None. feature_stem is used as
 #        given, not passed through Path(...).stem.
-#   [R8] Pass 2b (#128). BuildEventLog has an attribute project_root, set
+#   [R8] Pass 2b. BuildEventLog has an attribute project_root, set
 #        in __init__ to Path(project_root) before anything that can fail,
 #        so it is there even when the log is disabled. Readers use it to
 #        write file paths relative to the project. Nothing else changes.

@@ -184,7 +184,7 @@ class TypeScriptRunner(PodmanRunner):
             results_json=read_proc.stdout,
         )
 
-        # Static security scan (acezero-85u) — the TS analog of Bandit
+        # Static security scan — the TS analog of Bandit
         # for Python. Only .ts files from this pulse are scanned (package.json
         # etc aren't source). cwd=/workspace so eslint resolves file patterns
         # relative to the (read-only) workspace instead of /opt/ts-project.

@@ -19,7 +19,7 @@ from acezero.utils.llm_errors import LLMQuotaExhaustedError
 logger = logging.getLogger(__name__)
 
 # Distinct from the ordinary "build incomplete" exit 1, so scripts and CI can
-# tell "the code failed" from "the provider ran out of quota" (#84).
+# tell "the code failed" from "the provider ran out of quota".
 EXIT_QUOTA_EXHAUSTED = 3
 
 
@@ -160,7 +160,7 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help=(
             "An existing file GREEN may patch alongside the feature's own "
-            "implementation file, in one coordinated multi-file edit (#64). "
+            "implementation file, in one coordinated multi-file edit. "
             "Repeatable. Relative paths resolve against --project. Implies "
             "--diff-editing; applies from the cycle after the feature's "
             "module first exists."
@@ -296,6 +296,10 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Render a headless .mp4 of this attempt (requires the 'simulation' extra)",
     )
     view.add_argument(
+        "--trust-attempt", action="store_true", default=False,
+        help="Allow --video to run the archived controller on this machine, outside the sandbox",
+    )
+    view.add_argument(
         "--output", type=Path, default=None,
         help="Video output path (default: alongside the attempt)",
     )
@@ -326,7 +330,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     dash.add_argument("--verbose", "-v", action="store_true", help="Enable debug logging")
 
-    # ace watch (#128)
+    # ace watch
     watch = sub.add_parser(
         "watch",
         help="Watch builds in a browser: serves this project's build event logs "
@@ -399,6 +403,17 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Print the planned actions without applying them or writing a receipt",
+    )
+    apd.add_argument(
+        "--yes", "-y",
+        action="store_true",
+        help="Apply without asking for confirmation",
+    )
+    apd.add_argument(
+        "--expect-sha256",
+        default=None,
+        metavar="HEX",
+        help="Refuse unless the directive file's SHA-256 is HEX, as --dry-run printed it",
     )
     apd.add_argument("--verbose", "-v", action="store_true", help="Enable debug logging")
 
@@ -561,7 +576,7 @@ def _build_tdd_features(
 
 def _run_tdd_build(args: argparse.Namespace) -> int:
     """`ace tdd`'s build: settings, checks on the features, then each
-    feature's build and a summary (#118 step 7 split it into the helpers above)."""
+    feature's build and a summary."""
     from acezero.cli.config import ProjectConfig
 
     project_root = args.project.resolve()
@@ -822,7 +837,7 @@ class _TerminalProgress:
 
 
 class _LoggedProgress(_TerminalProgress):
-    """#128 pass 2d: _TerminalProgress that also writes each scenario's
+    """_TerminalProgress that also writes each scenario's
     start and end to the build event log (build_events.feature's
     scenario_start and scenario_end), so ace watch can show "scenario 3 of
     7" and the passed share."""
@@ -854,7 +869,7 @@ class _LoggedProgress(_TerminalProgress):
 
 
 def _build_step(events, stage: str, step: str, passed: bool | None, detail: str, **fields) -> None:
-    """#128 pass 2d: one build_step event (build_events.feature's header)."""
+    """One build_step event (build_events.feature's header)."""
     events.emit("build_step", data={"stage": stage, "step": step, "passed": passed, "detail": detail, **fields})
 
 
@@ -882,7 +897,7 @@ def _playbook_stats(handle, playbook_id: str | None) -> dict:
 
 
 def _prepare_steps(events, config, handle, feature_path: Path, model_ref, only_scenarios, skipped_passed) -> None:
-    """#128 pass 2d: the steps before the first scenario, as build_step
+    """The steps before the first scenario, as build_step
     events. The spec checks ran before the build started; a build they
     refuse writes no log yet."""
     _build_step(events, "prepare", "spec checks", True,
@@ -1036,7 +1051,7 @@ def _build_feature(
 def _open_build_events(
     config, feature_path: Path, handle, *, model_ref, base_commit, only_scenarios,
 ):
-    """#128: open this feature's build event log under the project's
+    """Open this feature's build event log under the project's
     .ace/runs/, hand it to the runner so every cycle writes its phases and
     code to it (features/cycle_events.feature), and record the build's
     start. The log never raises on a filesystem error; it disables itself."""
@@ -1063,9 +1078,9 @@ _ISSUE_REF = re.compile(r"(?<![\w/#])#(\d+)\b")
 
 
 def _feature_issue_numbers(feature_path: Path) -> list[int]:
-    """#128: the issues a feature's header names, as "#128" in its comment
+    """The issues a feature's header names, as "#7" in its comment
     lines before the Feature: line, in order of first mention. A reference
-    to another repository ("sample-judge#3") is not counted."""
+    to another repository ("other-repo#N") is not counted."""
     try:
         text = feature_path.read_text(encoding="utf-8")
     except OSError:
@@ -1085,7 +1100,7 @@ def _feature_issue_numbers(feature_path: Path) -> list[int]:
 
 
 def _issue_url_base(project_root: Path) -> str | None:
-    """#128: "https://github.com/<owner>/<repo>/issues/" for a GitHub origin
+    """"https://github.com/<owner>/<repo>/issues/" for a GitHub origin
     remote (https or ssh form), so ace watch can link the issue numbers;
     None for any other remote or none."""
     remote = (git_reader._git(project_root, "config", "--get", "remote.origin.url") or "").strip()
@@ -1472,6 +1487,7 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
         apply_plan,
         plan_directive,
         validate_directive,
+        visible_text,
     )
 
     project_root = args.project.resolve()
@@ -1489,6 +1505,16 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
     except FileNotFoundError:
         print(f"error: directive not found: {directive_path}", file=sys.stderr)
         return 1
+
+    actual_sha256 = hashlib.sha256(raw).hexdigest()
+    if args.expect_sha256 is not None and actual_sha256 != args.expect_sha256.lower():
+        print(
+            f"error: {args.directive} has changed since it was reviewed: "
+            f"its sha256 is {actual_sha256}, not {args.expect_sha256}",
+            file=sys.stderr,
+        )
+        return 1
+
     try:
         directive = json.loads(raw.decode("utf-8"))
     except ValueError as exc:
@@ -1516,7 +1542,7 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
         return 1
 
     if directive["status"] == "skipped":
-        print(f"Nothing to apply: {directive['reason']}")
+        print("Nothing to apply: " + visible_text(str(directive["reason"])))
         return 0
 
     writer = _directive_writer(project_root)
@@ -1529,18 +1555,41 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
+    plan_lines = []
+    for entry in plan:
+        line = f"  action {entry.get('index')}: {entry.get('op')} -> {entry.get('outcome')}"
+        if entry.get("bullet_id"):
+            line += f" ({entry.get('bullet_id')})"
+        if entry.get("op") == "add":
+            line += f" [{entry.get('section')}]"
+            if entry.get("curated", False):
+                line += " (curated)"
+            line += f" {entry.get('content')}"
+        if entry.get("why"):
+            line += f" — {entry.get('why')}"
+        plan_lines.append(line)
+
     if args.dry_run:
         print(f"Dry run: {_display_path(directive_path, project_root)} (nothing applied)")
-        for entry in plan:
-            line = f"  action {entry.get('index')}: {entry.get('op')} -> {entry.get('outcome')}"
-            if entry.get("bullet_id"):
-                line += f" ({entry.get('bullet_id')})"
-            if entry.get("op") == "add":
-                line += f" [{entry.get('section')}] {entry.get('content')}"
-            if entry.get("why"):
-                line += f" — {entry.get('why')}"
-            print(line)
+        print(f"sha256: {actual_sha256}")
+        for line in plan_lines:
+            print(visible_text(line))
         return 0
+
+    if not args.yes:
+        print(f"Directive: {_display_path(directive_path, project_root)}")
+        print(f"sha256: {actual_sha256}")
+        for line in plan_lines:
+            print(visible_text(line))
+        try:
+            approved = input(
+                f"Apply this directive to playbook {playbook_id}? [y/N] "
+            ).strip().lower() in ("y", "yes")
+        except EOFError:
+            approved = False
+        if not approved:
+            print("error: not applied; pass --yes to apply without asking", file=sys.stderr)
+            return 1
 
     error = None
     try:
@@ -1551,7 +1600,7 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
 
     receipt = {
         "directive": Path(_display_path(directive_path, project_root)).as_posix(),
-        "directive_sha256": hashlib.sha256(raw).hexdigest(),
+        "directive_sha256": actual_sha256,
         "applied_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.%f"),
         "error": error,
         "results": results,
@@ -1616,10 +1665,10 @@ def _project_spec(args: argparse.Namespace) -> tuple[Path | None, Path | None] |
 def _project_role_options(args: argparse.Namespace, config, audit) -> dict:
     """The ProjectOptions fields for each role's client and model id.
 
-    Model routing / role selection (issue #40). Precedence, highest first:
+    Model routing / role selection. Precedence, highest first:
       1. --model               — overrides architect/worker/repair entirely
       2. config.candidate_models — a single entry is used as `base`;
-         2+ go through AdaptiveBroker routing
+         2+ go through the model router plugin
       3. ACE's settings default (.env)
     architect/worker each fall back to `base`; repair falls back to worker;
     escalation has no fallback and fires independently of --model — it's an
@@ -1728,8 +1777,7 @@ def _print_project_result(result, project_root: Path, playbook_id: str) -> None:
 
 
 def cmd_project(args: argparse.Namespace) -> int:
-    """`ace project`: resolve the spec and settings, plan, confirm, build, report
-    (#118 step 7 split it into the helpers above)."""
+    """`ace project`: resolve the spec and settings, plan, confirm, build, report"""
     from acezero.audit.local_client import LocalAuditClient
     from acezero.cli.config import ProjectConfig
     from acezero.cli.factory import build_learn_gate
@@ -1795,7 +1843,7 @@ def cmd_project(args: argparse.Namespace) -> int:
 
 
 def _print_reflection(reflection: dict) -> None:
-    """#46: render the Reflector diagnosis + Curator bullets persisted
+    """Render the Reflector diagnosis + Curator bullets persisted
     alongside this attempt's cycle -- previously produced once and
     discarded, now available for `ace view` to show why an attempt
     succeeded/failed and what it taught the playbook."""
@@ -1848,6 +1896,13 @@ def cmd_view(args: argparse.Namespace) -> int:
         _print_reflection(attempt.reflection)
 
     if args.video:
+        if not args.trust_attempt:
+            print(
+                "error: --video replays the archived controller on this machine, outside the sandbox. "
+                "It is model-written code. Pass --trust-attempt to run it anyway.",
+                file=sys.stderr,
+            )
+            return 1
         output_path = args.output or attempt.controller_path.with_suffix(".mp4")
         try:
             render_attempt_video(attempt, output_path, max_steps=args.max_steps, frame_stride=args.speed)
@@ -1922,7 +1977,7 @@ def cmd_dashboard(args: argparse.Namespace) -> int:
 
 
 def cmd_watch(args: argparse.Namespace) -> int:
-    """#128: serve the project's build event logs to a page on this machine.
+    """Serve the project's build event logs to a page on this machine.
     The URL carries a random token; the server answers only GET requests to
     127.0.0.1/localhost on its port with that token
     (features/watch_server.feature)."""
@@ -2002,7 +2057,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         code = handlers[args.command](args)
     except LLMQuotaExhaustedError as exc:
-        # #84: raised from inside any LLM call and passed (as a BaseException)
+        # raised from inside any LLM call and passed (as a BaseException)
         # through every best-effort handler in the loop, so nothing after the
         # failing call ran -- no further scenarios, no LEARN on the error.
         print(f"\nHALTED: LLM provider quota/session limit -- {exc}\n"

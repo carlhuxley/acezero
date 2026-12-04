@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Heuristic content screening for playbook bullets (acezero-z51).
+"""Heuristic content screening for playbook bullets.
 
 Playbook bullets get concatenated verbatim into future Generator/Worker
 prompts once retrieved, so a bullet's content is not just data — it's future
@@ -70,7 +70,7 @@ _REJECT_RE = [re.compile(p, re.IGNORECASE | re.MULTILINE) for p in _REJECT_PATTE
 _FLAG_RE = [re.compile(p, re.IGNORECASE | re.MULTILINE) for p in _FLAG_PATTERNS]
 
 
-class Verdict(str, Enum):  # noqa: UP042 -- str(member) differs from StrEnum ("X.FOO" vs "foo"); needs a call-site audit before converting, see acezero#51
+class Verdict(str, Enum):  # noqa: UP042 -- str(member) differs from StrEnum ("X.FOO" vs "foo"); needs a call-site audit before converting
     OK = "ok"
     FLAG = "flag"
     REJECT = "reject"

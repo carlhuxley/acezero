@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Infer third-party (non-stdlib, non-local) packages referenced by generated
-Python code, so the sandbox can install what a module actually needs (#53)
+Python code, so the sandbox can install what a module actually needs
 instead of only ever offering the stdlib.
 
 Deliberately AST-based, not a declared field on any contract — mirrors the
 existing `_undeclared_sibling_deps` pattern in `acezero/cli/project_builder.py`
-(#30): trust what the generated code actually imports over what a plan or
+: trust what the generated code actually imports over what a plan or
 contract predicted it would need, since either can be under- or
 over-specified and the code is the ground truth of what must be installed
 for it to run.

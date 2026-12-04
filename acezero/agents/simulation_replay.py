@@ -18,8 +18,8 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
-from typing import Any
 
 from acezero.agents.simulation_invariants import MetricBound
 from acezero.agents.simulation_runner import SimulationTelemetry
@@ -139,16 +139,19 @@ class AttemptRecord:
     """Everything needed to replay one archived SimulationPod attempt."""
 
     controller_path: Path
-    controller: Any  # compute_action(observation) -> dict
     scenario_name: str
     telemetry: SimulationTelemetry | None
     invariants: list[MetricBound]
     # Reflector's diagnosis + Curator's delta bullets for the CYCLE this
-    # attempt belongs to (#46) -- one dict per TDDCycleRunner._learn() call,
+    # attempt belongs to -- one dict per TDDCycleRunner._learn() call,
     # not one per individual archived attempt (see resolve_attempt's own
     # note on why the granularity differs). None when learning wasn't
     # configured for that build, or the cycle never reached _learn() at all.
     reflection: dict | None = None
+
+    @cached_property
+    def controller(self):
+        return load_controller_from_file(self.controller_path)
 
 
 def resolve_attempt(path: Path, *, scenario_override: str | None = None) -> AttemptRecord:
@@ -162,28 +165,27 @@ def resolve_attempt(path: Path, *, scenario_override: str | None = None) -> Atte
     and `scenario_override` (or a default) is needed for --video since there
     are no persisted invariants to infer a scenario's metric names from.
     """
-    base = path.with_suffix("")
-    py_path = base.with_suffix(".py")
-    json_path = base.with_suffix(".json")
-    if not py_path.exists():
-        raise FileNotFoundError(f"no archived attempt at {py_path}")
+    attempt_base = path.with_suffix("")
+    controller_path = attempt_base.with_suffix(".py")
+    telemetry_path = attempt_base.with_suffix(".json")
+    if not controller_path.exists():
+        raise FileNotFoundError(f"no archived attempt at {controller_path}")
 
     telemetry: SimulationTelemetry | None = None
     invariants: list[MetricBound] = []
-    if json_path.exists():
-        payload = json.loads(json_path.read_text())
+    if telemetry_path.exists():
+        payload = json.loads(telemetry_path.read_text())
         telemetry = SimulationTelemetry(**payload["telemetry"])
-        invariants = [MetricBound(**b) for b in payload["invariants"]]
+        invariants = [MetricBound(**bound) for bound in payload["invariants"]]
 
     scenario_name = scenario_override or "peg"
     if scenario_name not in SCENARIOS:
         raise ValueError(f"unknown scenario {scenario_name!r} (expected one of {sorted(SCENARIOS)})")
 
-    reflection = _load_reflection(base)
+    reflection = _load_reflection(attempt_base)
 
     return AttemptRecord(
-        controller_path=py_path,
-        controller=load_controller_from_file(py_path),
+        controller_path=controller_path,
         scenario_name=scenario_name,
         telemetry=telemetry,
         invariants=invariants,
@@ -192,7 +194,7 @@ def resolve_attempt(path: Path, *, scenario_override: str | None = None) -> Atte
 
 
 def _load_reflection(base: Path) -> dict | None:
-    """#46: TDDCycleRunner._learn() persists one reflection per CYCLE, not
+    """TDDCycleRunner._learn() persists one reflection per CYCLE, not
     per individual archived attempt -- SimulationPod's own archive name is
     "{impl_stem}_cycle{N}_{phase}_attempt{M}" (finer-grained: multiple
     attempts and phases per cycle), while the reflection file is

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#82: PythonLanguagePod rejects a RED test it must not commit.
+"""PythonLanguagePod rejects a RED test it must not commit.
 
 Two shapes seen live: a new test that fails building its own collaborator
 fixtures (pydantic ValidationError on DeltaBullet), and a RED output that
@@ -95,7 +95,7 @@ def test_first_red_with_no_existing_file_is_unaffected(tmp_path):
 
 
 def test_setup_error_the_patterns_miss_is_rejected_by_its_frames(tmp_path):
-    """#91: the pod hands the classifier the file names and test source, so
+    """The pod hands the classifier the file names and test source, so
     a NameError in the test's own setup is caught too."""
     new = OLD + "\ndef test_new():\n    x = make_fixture()\n    assert Gate().ready == x\n"
     output = (

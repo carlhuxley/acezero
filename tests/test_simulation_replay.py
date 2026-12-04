@@ -93,7 +93,7 @@ def test_resolve_attempt_rejects_unknown_scenario_override(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Reflection loading (#46)
+# Reflection loading
 # ---------------------------------------------------------------------------
 
 _REFLECTION_PAYLOAD = {

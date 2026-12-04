@@ -151,7 +151,7 @@ def _frame_verdict(
     section: str, test_name: str, target_source: str,
     test_file: str, target_file: str, test_source: str,
 ) -> RedVerdict:
-    """#91: a failure the pattern rules don't know is a setup defect when its
+    """A failure the pattern rules don't know is a setup defect when its
     traceback never enters the target, its message doesn't name the target,
     and the test failed before its first use of the target. Anything this
     can't place is a valid RED."""
@@ -228,14 +228,14 @@ def classify_red_failure(
         return defect
 
     # Frames can only be placed with both file names, and only within the
-    # test's own section (#91).
+    # test's own section.
     if section is not None and test_file and target_file:
         return _frame_verdict(
             section, test_name, target_source,
             test_file, target_file, test_source,
         )
 
-    # Conservative by design (#82): only a recognised construction error on
+    # Conservative by design: only a recognised construction error on
     # a collaborator is invalid. Anything else -- including a collection
     # error for a target module that doesn't exist yet, the normal first-
     # cycle RED -- is a valid missing-behavior failure.

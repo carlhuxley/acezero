@@ -69,7 +69,7 @@ def test_add_persists_the_bullet_and_logs_its_hash(project):
     writer = DirectiveWriter(root, storage_path=root / "data" / "playbooks")
     text = "Edit the file the spec names; never monkeypatch builtins."
 
-    new_id = writer.add("pb", "strategies_and_hard_rules", text, "hand fix 1")
+    new_id = writer.add("pb", "strategies_and_hard_rules", text, "hand fix 1", curated=True)
 
     assert new_id is not None
     assert DirectiveWriter(root, storage_path=root / "data" / "playbooks").bullet_content("pb", new_id) == text

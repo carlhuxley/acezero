@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""The iterative path of `ace project` (#118 step 4b): a module with a
+"""The iterative path of `ace project`: a module with a
 .feature file or a schema-validated contract is built one Gherkin scenario
-per RED/GREEN/REFACTOR cycle through IterativeTDDRunner (#59), from the
+per RED/GREEN/REFACTOR cycle through IterativeTDDRunner, from the
 same ModuleBuildRequest as the batch path (batch_module_build.py)."""
 
 from pathlib import Path
@@ -18,7 +18,7 @@ from acezero.utils.ast_shape import extract_protected_shape
 
 
 def dependency_context(module, src_dir):
-    """#76: `dep_import_lines`/`upstream_method_cheat_sheet` (#73, now public
+    """`dep_import_lines`/`upstream_method_cheat_sheet` (now public
     in `module_tdd_builder.py` since both the batch and iterative paths use
     them) for every already-built dependency of `module`, read from its real
     source on disk -- topological build order guarantees it already exists
@@ -26,7 +26,7 @@ def dependency_context(module, src_dir):
     `_try_scaffold_module`'s own docstring relies on). Works whether or not
     the dependency was contract-scaffolded, since this reads the real built
     file rather than a parsed contract. WorkerAgent's prompts otherwise
-    carry no dependency-API information at all -- the exact #73 failure
+    carry no dependency-API information at all -- the exact failure
     mode (a dependent module hallucinating a method as a free function), just
     with no top-level import hint either.
 
@@ -71,7 +71,7 @@ def _try_scaffold_module(module, by_name):
     `by_name`) and, for every dependency that ALSO validated, collect its
     `public_api` entry names to import for real -- every dependency is
     already fully built on disk by this point (topological build order),
-    and PythonLanguagePod._sibling_files (#61) already pulses its real
+    and PythonLanguagePod._sibling_files already pulses its real
     source into the sandbox, so the import genuinely resolves. A
     dependency that didn't validate is skipped, not an error -- its
     types stay unresolved, exactly like today's status quo.
@@ -96,13 +96,13 @@ def _try_scaffold_module(module, by_name):
 def build_iterative_module(
     request: ModuleBuildRequest, *, make_runner, diff_editing: bool,
 ) -> ModuleOutcome:
-    """#59: drive `request.module.feature_path` through IterativeTDDRunner, one
+    """Drive `request.module.feature_path` through IterativeTDDRunner, one
     Gherkin scenario per RED/GREEN/REFACTOR cycle, instead of
     ModuleTDDBuilder's batch contract synthesis. No contract_id (this
     path never generates a ModuleContract) and no explicit dep_modules
     wiring -- every already-built sibling module already lives on disk
     under src_dir by the time this runs, and PythonLanguagePod resolves
-    those for free (#61).
+    those for free.
 
     When `module.parsed_contract` validates against the formal
     module contract schema, this module's implementation file is

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """
-dependency_graph.py — a deterministic, persisted map of acezero's
+dependency_graph.py — a deterministic, persisted map of a codebase's
 own internal module dependencies, derived from real AST-parsed import
 statements.
 
@@ -13,7 +13,7 @@ call register_module() to declare their own provides/depends_on, meant for
 ACE's own multi-module builder to track modules it is actively
 constructing. This module is the other half: *observed*, not declared --
 it reads real import statements from real files, so it can describe an
-existing codebase (starting with acezero's own src/ tree) rather
+existing codebase (starting with ACE's own source tree) rather
 than a build plan.
 
 Consequence of that difference: a cycle here is a fact about the existing
@@ -23,7 +23,7 @@ CircularDependencyError and refuses to write, appropriately, since a cycle
 in a build plan really is an error to reject before building.)
 
 Usage: see generate_dependency_graph.py at the repo root for the concrete
-"scan acezero itself" entry point. This module is intentionally
+"scan ACE itself" entry point. This module is intentionally
 scan-target-agnostic -- point it at src_root=Path("src") today, or at a
 migrated project's own package tree later, without change.
 """

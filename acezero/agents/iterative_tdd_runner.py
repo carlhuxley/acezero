@@ -85,7 +85,7 @@ class IterativeTDDRunner:
         # seconds, cycle=None, detail=None), told as each cycle starts and
         # ends. `ace tdd` prints with it; None reports nothing.
         self.progress = progress
-        # Optional build event log (#128, features/cycle_events.feature):
+        # Optional build event log (features/cycle_events.feature):
         # set by the caller, as progress is, and handed to every cycle's
         # TDDCycleRunner. `ace tdd` sets an acezero.ui.build_events
         # BuildEventLog; None records nothing.
@@ -116,7 +116,7 @@ class IterativeTDDRunner:
         }
 
     def _extras_for(self, impl_file: Path) -> list[Path]:
-        """extra_target_files for this cycle's PodSpec (#64, `ace tdd --edit`).
+        """extra_target_files for this cycle's PodSpec (`ace tdd --edit`).
 
         Withheld until impl_file exists: multi-file GREEN only patches
         existing files and has no whole-file fallback, so a feature's first
@@ -204,7 +204,7 @@ class IterativeTDDRunner:
         Returns a skipped CycleResult (no RED/GREEN/REFACTOR run, nothing
         pulsed into the sandbox) if it's redundant, else None.
 
-        exact_only (Gherkin mode, #87): skip only on a certain duplicate (an
+        exact_only (Gherkin mode): skip only on a certain duplicate (an
         existing test of the same name, confidence 1.0). Each scenario is a
         behavior the author asked for; the checker's word-overlap guesses
         run on LLM-chosen names and fixture identifiers, and a wrong skip
@@ -326,7 +326,7 @@ class IterativeTDDRunner:
                         pre_build_error=pre_build_result.error,
                     )
 
-        # #87: a scenario is redundant only if its own steps repeat an
+        # a scenario is redundant only if its own steps repeat an
         # earlier scenario's -- decided from the .feature file, not from
         # generated test names.
         seen_steps: dict[tuple[str, ...], str] = {}

@@ -205,7 +205,7 @@ class TestRetrieveWithLineageIsAStub:
 
 
 # ---------------------------------------------------------------------------
-# #100: the query is embedded, and the semantic floor is reachable
+# the query is embedded, and the semantic floor is reachable
 # ---------------------------------------------------------------------------
 
 class TestQueryEmbedding:

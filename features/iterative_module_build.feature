@@ -1,4 +1,4 @@
-# Issue #118, step 4b of splitting acezero/cli/project_builder.py (see
+# Step 4b of splitting acezero/cli/project_builder.py (see
 # the project builder's behaviour spec, rule "Iterative
 # construction, scaffolding, and dependency context"). Build in two passes:
 #   Pass 1, the new module ([R1]-[R6]):
@@ -28,8 +28,8 @@
 #   first) now pin the imports and the module's own definitions; the
 #   outcome scenario uses iterations 3 with one cycle so the two counts
 #   differ. The module and its test were deleted and pass 1 rerun whole.
-#   Pass 1, third run (2026-11-17, after the RED-gate and failed-build lint
-#   fixes an earlier commit / an earlier commit): 9 of 10, $0.18, ACE's helpers imported. Review:
+#   Pass 1, third run (2026-11-17, after fixes to the RED gate and to the
+#   failed-build lint): 9 of 10, $0.18, ACE's helpers imported. Review:
 #   GREEN rewrote dependency_context's two block texts (dropped "import what
 #   you need, do NOT reimplement..." and the ```python fences) and added a
 #   str to upstream_method_cheat_sheet's list (TypeError for any dependency
@@ -60,7 +60,7 @@
 #
 # The iterative path of `ace project` (a module with a .feature file or a
 # schema-validated contract: one Gherkin scenario per RED/GREEN/REFACTOR
-# cycle through IterativeTDDRunner, issue #59) moves to its own module and
+# cycle through IterativeTDDRunner) moves to its own module and
 # takes step 4a's ModuleBuildRequest.
 #
 # Today (checked 2026-11-16 at an earlier commit): in acezero/cli/project_builder.py,

@@ -1,5 +1,5 @@
 # Built via `ace tdd --impl acezero/agents/red_failure_classifier.py` in the
-# package sandbox layout (#82). Real failure this addresses: building
+# package sandbox layout. Real failure this addresses: building
 # tdd_cycle_runner.py, RED accepted a new test that failed with
 #   pydantic_core._pydantic_core.ValidationError: 1 validation error for DeltaBullet
 #   section
@@ -225,7 +225,7 @@ Feature: Classify whether a RED failure is a valid missing-behavior failure
     And the verdict's reason is ""
 
   # --- fourth change (2026-11-17): the construction rules above ran before
-  # anything looked at where the error was raised. Building #118 step 4b,
+  # anything looked at where the error was raised. Building iterative_module_build,
   # GREEN's stub `return ModuleOutcome()` raised
   #   TypeError: ModuleOutcome.__init__() missing 2 required positional arguments
   # inside the target module's own function. ModuleOutcome is imported into

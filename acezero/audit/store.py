@@ -10,7 +10,7 @@ This store enforces immutability:
 - Events cannot be deleted (no DELETE)
 - Hash chain provides tamper evidence
 
-The store is designed to be used by the audit service only,
+The store is designed to be used by the audit trail's own writer only,
 not directly by ACE agents.
 """
 
@@ -28,6 +28,7 @@ from sqlalchemy import (
     String,
     create_engine,
     func,
+    text,
 )
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import Session, sessionmaker
@@ -42,6 +43,13 @@ from acezero.audit.schemas import (
 logger = logging.getLogger(__name__)
 
 Base = declarative_base()
+
+# features/audit_chain_lock.feature: the PostgreSQL advisory lock that
+# serialises appends (an arbitrary fixed key, "ACEA" in ASCII).
+CHAIN_LOCK_KEY = 0x41434541
+
+# How long a SQLite store waits for another writer's lock, in seconds.
+SQLITE_LOCK_TIMEOUT = 30
 
 
 class AuditEventModel(Base):
@@ -116,7 +124,10 @@ class AuditStore:
             database_url: PostgreSQL connection string for audit database.
                          This should be DIFFERENT from the main ACE database.
         """
-        self.engine = create_engine(database_url)
+        connect_args = (
+            {"timeout": SQLITE_LOCK_TIMEOUT} if database_url.startswith("sqlite") else {}
+        )
+        self.engine = create_engine(database_url, connect_args=connect_args)
         self.SessionLocal = sessionmaker(bind=self.engine)
         self._last_hash: str | None = None
 
@@ -137,6 +148,20 @@ class AuditStore:
             raise
         finally:
             session.close()
+
+    def _lock_chain(self, session: Session) -> None:
+        """Take the store's write lock for the rest of this transaction, so
+        no other append can read the same last hash (audit_chain_lock.feature).
+        Must be the transaction's first statement."""
+        dialect = self.engine.dialect.name
+        if dialect == "sqlite":
+            # A plain BEGIN takes SQLite's write lock only at the INSERT,
+            # after the last hash was read; IMMEDIATE takes it now.
+            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        elif dialect == "postgresql":
+            session.execute(
+                text("SELECT pg_advisory_xact_lock(:key)"), {"key": CHAIN_LOCK_KEY}
+            )
 
     def _get_last_hash(self, session: Session) -> str | None:
         """Get the hash of the most recent event for chain continuity."""
@@ -180,6 +205,9 @@ class AuditStore:
             ValueError: If event already has a hash (duplicate prevention)
         """
         with self._session() as session:
+            # One writer at a time from here to commit, or two appends could
+            # chain to the same last hash and fork the chain.
+            self._lock_chain(session)
             # Get the last hash for chain continuity
             prev_hash = self._get_last_hash(session)
 

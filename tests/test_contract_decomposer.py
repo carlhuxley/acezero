@@ -3,8 +3,6 @@
 
 """Tests for ContractDecomposer - breaks user specs into contracts.
 
-Bead: acezero-lfu
-
 The decomposer takes user requirements and breaks them into
 discrete function contracts (ContractSpec) for TDD execution.
 

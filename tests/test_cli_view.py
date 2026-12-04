@@ -22,6 +22,8 @@ def _args(**overrides):
         "scenario": None,
         "max_steps": None,
         "speed": 1,
+        # The video tests stand for a user who opted in with --trust-attempt.
+        "trust_attempt": True,
         "verbose": False,
     }
     defaults.update(overrides)

@@ -16,7 +16,7 @@ _BLOCK_RE = re.compile(
     re.DOTALL | re.MULTILINE,
 )
 
-# acezero#64: multi-file patches prefix each file's SEARCH/REPLACE
+# multi-file patches prefix each file's SEARCH/REPLACE
 # blocks with a "### FILE: <name>" marker line.
 _FILE_MARKER_RE = re.compile(r"^[ \t]*###[ \t]*FILE:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 _IN_MARKER_RE = re.compile(
@@ -162,6 +162,12 @@ def _statement_children(node: ast.AST) -> list[ast.stmt]:
     return children
 
 
+def _definition_start_line(node: ast.AST) -> int:
+    """Return a definition's earliest decorator line, or its own line."""
+    decorators = getattr(node, "decorator_list", ())
+    return min((decorator.lineno for decorator in decorators), default=node.lineno)
+
+
 def _scope_outline(tree: ast.AST) -> str:
     """Format the file's class and function definitions as an outline."""
     outline: list[str] = []
@@ -183,7 +189,7 @@ def _scope_outline(tree: ast.AST) -> str:
             end_line = child.end_lineno or child.lineno
             outline.append(
                 f"{'  ' * depth}{kind} {child.name}  "
-                f"(lines {child.lineno}-{end_line})\n"
+                f"(lines {_definition_start_line(child)}-{end_line})\n"
             )
         child_depth = depth + 1 if is_scope else depth
         pending.extend(
@@ -225,7 +231,7 @@ def _scope_ranges(text: str, scope: str, label: str) -> tuple[list[tuple[int, in
         )
     matches = [(node, names) for node, names in definitions if ".".join(names) == scope]
     if len(matches) > 1:
-        line_numbers = ", ".join(str(node.lineno) for node, _ in matches)
+        line_numbers = ", ".join(str(_definition_start_line(node)) for node, _ in matches)
         raise PatchError(
             f"{label}: {scope} names {len(matches)} definitions, at lines "
             f"{line_numbers} -- it must name exactly one"
@@ -239,7 +245,7 @@ def _scope_ranges(text: str, scope: str, label: str) -> tuple[list[tuple[int, in
         ]
         if len(matches) > 1:
             candidates = ", ".join(
-                f"{'.'.join(names)} (line {node.lineno})"
+                f"{'.'.join(names)} (line {_definition_start_line(node)})"
                 for node, names in matches
             )
             raise PatchError(
@@ -256,10 +262,17 @@ def _scope_ranges(text: str, scope: str, label: str) -> tuple[list[tuple[int, in
     offsets = [0, *accumulate(len(line) for line in lines)]
     node, names = matches[0]
     full_scope = ".".join(names)
-    start_line = node.lineno
+    start_line = _definition_start_line(node)
     end_line = node.end_lineno or node.lineno
     start = offsets[start_line - 1]
-    end = offsets[end_line] if end_line < len(offsets) else len(text)
+    # Include following blank lines in the scope's searchable range.
+    blank_end_index = end_line
+    while blank_end_index < len(lines):
+        line = lines[blank_end_index].rstrip("\r\n")
+        if line.strip(" \t"):
+            break
+        blank_end_index += 1
+    end = offsets[blank_end_index]
     return [(start, end)], full_scope
 
 
@@ -314,14 +327,24 @@ def _apply_scoped_block(
         replacement = _replacement_with_line_ending(text[start:end], block.replace)
         return text[:start] + replacement + text[end:]
 
+    crossing = _ambiguous_locations(text, block.search, ranges=ranges, crossing=True)
     outside = _ambiguous_locations(text, block.search, ranges=ranges, outside=True)
-    suffix = f"It does occur outside {full_scope}:\n{outside}" if outside else ""
-    raise PatchError(
+    location_details = []
+    if crossing:
+        location_details.append(
+            f"It starts in {full_scope} but runs on past it and the blank lines after it:\n{crossing}"
+        )
+    if outside:
+        location_details.append(f"It does occur outside {full_scope}:\n{outside}")
+
+    message = (
         f"{label}: SEARCH text not found in {full_scope}, even fuzzily "
         f"(best match ratio {ratio:.2f} < {fuzzy_threshold}). Copy the SEARCH text "
         f"verbatim from the current file. SEARCH was:\n{block.search}"
-        + (f"\n{suffix}" if suffix else "")
     )
+    if location_details:
+        message += "\n" + "\n".join(location_details)
+    raise PatchError(message)
 
 
 def _apply_one_block(
@@ -394,6 +417,7 @@ def _ambiguous_locations(
     *,
     ranges: list[tuple[int, int]] | None = None,
     outside: bool = False,
+    crossing: bool = False,
 ) -> str:
     """Describe exact matches by source line and enclosing scope."""
     scopes: list[tuple[int, int, tuple[str, ...]]] = []
@@ -407,7 +431,7 @@ def _ambiguous_locations(
             scope_path = parents
             if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
                 scope_path = (*parents, node.name)
-                scopes.append((node.lineno, node.end_lineno or node.lineno, scope_path))
+                scopes.append((_definition_start_line(node), node.end_lineno or node.lineno, scope_path))
             pending.extend(
                 (child, scope_path)
                 for child in reversed(_statement_children(node))
@@ -423,8 +447,24 @@ def _ambiguous_locations(
         if position < 0:
             break
         if ranges is not None:
-            inside = any(start <= position and position + len(search) <= end for start, end in ranges)
-            if inside == outside:
+            starts_inside = any(start <= position < end for start, end in ranges)
+            wholly_inside = any(
+                start <= position and position + len(search) <= end
+                for start, end in ranges
+            )
+            runs_past = any(
+                start <= position < end and position + len(search) > end
+                for start, end in ranges
+            )
+            if crossing:
+                if not runs_past:
+                    position += max(1, len(search))
+                    continue
+            elif outside:
+                if starts_inside:
+                    position += max(1, len(search))
+                    continue
+            elif not wholly_inside:
                 position += max(1, len(search))
                 continue
         line = text.count("\n", 0, position) + 1
@@ -706,7 +746,7 @@ def apply_multi_file_patch(
     protected_shapes: dict[str, ProtectedShape] | None = None,
     default_file: str | None = None,
 ) -> MultiFilePatchResult:
-    """Coordinated edit across multiple files in one response (acezero#64).
+    """Coordinated edit across multiple files in one response.
 
     `files` maps filename -> current content for every file the edit is
     allowed to touch, keyed exactly as the model must reference them in

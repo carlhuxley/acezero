@@ -22,7 +22,7 @@ def _fence_body(response: str, start: int) -> str:
         if not tag or tag.isidentifier():
             start = newline + 1
     # The closing fence is a line of its own: generated code may contain
-    # ``` inside a string (a test asserting a prompt's fence, #101).
+    # ``` inside a string (a test asserting a prompt's fence).
     close = _CLOSING_FENCE.search(response, start)
     body = response[start:close.start()] if close else response[start:]
     return body.strip()

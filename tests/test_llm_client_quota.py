@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for OpenRouter quota-exhaustion detection (acezero-wki)."""
+"""Tests for OpenRouter quota-exhaustion detection."""
 import httpx
 import pytest
 
@@ -155,7 +155,7 @@ def _capture_payload(monkeypatch, captured):
 def test_default_max_tokens_leaves_room_for_hidden_reasoning(monkeypatch, llm):
     """exclude:true only hides reasoning from the response; the model still
     spends max_tokens on it. At 4096, gpt-6-luna truncated every RED/GREEN
-    reply of a whole #101 run (5-14k chars of content, finish_reason=length)."""
+    reply of a whole run (5-14k chars of content, finish_reason=length)."""
     captured = {}
     _capture_payload(monkeypatch, captured)
     llm.generate("hello")
@@ -248,7 +248,7 @@ def test_none_content_then_success_recovers_on_retry(monkeypatch, llm):
 # Regression: a non-empty completion that hit max_tokens (finish_reason=length)
 # was accepted as a successful result and written out verbatim -- confirmed
 # live: a real CONTEXT.md regen was truncated mid-sentence this way and
-# committed to main (acezero#44). Must be treated like content=None,
+# committed to main. Must be treated like content=None,
 # never returned as success.
 # ---------------------------------------------------------------------------
 

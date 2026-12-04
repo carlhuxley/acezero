@@ -1,4 +1,4 @@
-# Issue #115. Build in two passes:
+# Build in two passes:
 #   Pass 1, the pure module ([R1]-[R7]):
 #   ace tdd --feature features/module_checks.feature
 #     --impl acezero/utils/module_checks.py
@@ -27,7 +27,7 @@
 #     --model openrouter/openai/gpt-6-luna-pro
 #   Pass 2 built 3 of 3 (2026-11-15, $0.08; 1 already satisfied), but GREEN
 #   wrote its own weaker module_check_failures in module_tdd_builder.py
-#   (no line numbers, other messages), as #114 pass 2 did: the spec says
+#   (no line numbers, other messages), as an earlier build did: the spec says
 #   where the function lives only in prose. Replaced by hand with
 #   `from acezero.utils.module_checks import module_check_failures`, and
 #   a dead `passed = False` removed.
@@ -60,7 +60,7 @@
 # raises, reads no files and runs no code.
 #
 # Pass 2: _run_integration_tests already puts the messages of
-# _redeclared_upstream ahead of the sandbox's failures (issue #28), so that
+# _redeclared_upstream ahead of the sandbox's failures, so that
 # the repair loop sees them and the module counts as failing. The findings
 # of module_check_failures join the same list the same way. Rule R8 and
 # R9 scenarios use the helpers of tests/test_module_tdd_builder_repair.py

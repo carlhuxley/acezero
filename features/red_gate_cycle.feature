@@ -4,7 +4,7 @@
 # MANUAL_CODE_CHANGE audit event.
 #
 # Specced for `ace tdd --impl acezero/agents/tdd_cycle_runner.py --edit
-# acezero/agents/worker_agent.py` in the package sandbox layout (#82).
+# acezero/agents/worker_agent.py` in the package sandbox layout.
 #
 # Real failure this addresses: a RED test that failed in its own fixture
 # setup was committed, GREEN (which may only change the implementation)

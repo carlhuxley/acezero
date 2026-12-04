@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Static checks a batch-built module must pass (issue #115).
+"""Static checks a batch-built module must pass.
 
 Spec: features/module_checks.feature. Caller: _run_integration_tests in
 acezero/contracts/module_tdd_builder.py. Pure: parses the source, runs nothing.

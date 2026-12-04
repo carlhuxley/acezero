@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for PlaybookManager core operations (acezero-xji)."""
+"""Tests for PlaybookManager core operations."""
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -169,7 +169,7 @@ class TestApplyDelta:
         result = pm.apply_delta("pb1", deltas)
         assert len(result) == 2
 
-    # -- #92: a full section evicts its least-valuable bullets ------------
+    # -- a full section evicts its least-valuable bullets ------------------
 
     @staticmethod
     def _full_section(tmp_path, *contents):
@@ -230,7 +230,7 @@ class TestApplyDelta:
         assert self._ids(pm) == [b.id for b in added]
 
     def test_no_eviction_when_feedback_cannot_rank_bullets(self, tmp_path):
-        """#98: in dump mode no bullet ever gets feedback, so eviction would be
+        """In dump mode no bullet ever gets feedback, so eviction would be
         blind oldest-first churn; a full section keeps what it has instead."""
         pm, bullets = self._full_section(tmp_path, "a" * 20, "b" * 20)
         pm.evict_when_full = False
@@ -477,7 +477,7 @@ class TestUpdateBulletFeedback:
 
 
 # ---------------------------------------------------------------------------
-# Content safety (acezero-z51)
+# Content safety
 # ---------------------------------------------------------------------------
 
 class TestAddBulletContentSafety:
@@ -681,7 +681,7 @@ class TestRemoveBullet:
 # ---------------------------------------------------------------------------
 # get_bullets_with_ids -- get_bullets() alone discards bullet_id, which is
 # why nothing could ever correlate a retrieved bullet with a cycle outcome
-# (issue #65). This is the fix: same content, plus the id.
+#. This is the fix: same content, plus the id.
 # ---------------------------------------------------------------------------
 
 class TestGetBulletsWithIds:

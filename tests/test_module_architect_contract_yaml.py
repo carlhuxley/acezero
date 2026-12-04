@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for ModuleArchitect.generate_module_contract's `contract_yaml`
-parameter (issue #57 follow-up): a formal `.contract.yml`, when given, must
+parameter: a formal `.contract.yml`, when given, must
 reach the LLM prompt as the authoritative interface -- not just the
 one-line `requirement` summary -- for both the plain and context-aware
 prompt paths.

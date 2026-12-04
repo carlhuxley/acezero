@@ -259,7 +259,7 @@ def test_bullet_uplift_is_none_when_no_control_group_exists():
 
 
 def test_bullet_uplift_ignores_cycles_that_dumped_the_whole_section():
-    """#98: a dump-mode cycle showed GREEN every bullet without choosing any,
+    """A dump-mode cycle showed GREEN every bullet without choosing any,
     so it is neither treatment nor control for any of them."""
     records = [
         _cycle("SUCCESS", 0, bullet_ids=["b1"]),
@@ -275,7 +275,7 @@ def test_bullet_uplift_ignores_cycles_that_dumped_the_whole_section():
 
 
 def test_cycle_records_skips_events_without_an_attribution_flag():
-    """Events written before #98 can't say whether CGR3 chose their bullets."""
+    """Events written before attribution was recorded can't say whether CGR3 chose their bullets."""
     store = MagicMock()
     store.query.return_value = SimpleNamespace(events=[SimpleNamespace(payload={
         "success": True, "green_attempts": 1, "retrieved_bullet_ids": ["b1"],

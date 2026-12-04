@@ -162,7 +162,7 @@ def test_cgr3_retrieval_read_from_config_file(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# candidate_models (AdaptiveBroker routing)
+# candidate_models (model router routing)
 # ---------------------------------------------------------------------------
 
 def test_candidate_models_defaults_to_empty_list(tmp_path):
@@ -199,7 +199,7 @@ def test_candidate_models_rejects_non_string_scalar(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# per-role model fields (issue #40): architect_model / worker_model /
+# per-role model fields: architect_model / worker_model /
 # repair_model / escalation_model
 # ---------------------------------------------------------------------------
 
@@ -302,18 +302,8 @@ def test_src_dir_must_be_a_relative_path_inside_the_project(tmp_path, value):
 
 
 # ---------------------------------------------------------------------------
-# curator_mode ("dream" needs an optional package)
+# curator_mode (other modes come from plugins: features/curator_mode_plugin.feature)
 # ---------------------------------------------------------------------------
 
 def test_curator_mode_defaults_to_standard(tmp_path):
     assert ProjectConfig.load(_project(tmp_path)).curator_mode == "standard"
-
-
-def test_dream_mode_is_refused_without_the_learn_gate(tmp_path, monkeypatch):
-    monkeypatch.setattr("acezero.cli.config._DREAM_GATE_MODULE", "acezero.core.curator.no_such_gate")
-    project = _project(tmp_path, config_yaml="curator_mode: dream\ndream_engine: uplift\n")
-
-    with pytest.raises(ValueError) as raised:
-        ProjectConfig.load(project)
-
-    assert str(raised.value) == "curator_mode must be one of ('standard',), got 'dream'"

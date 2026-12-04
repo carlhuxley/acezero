@@ -5,9 +5,9 @@
 GoLanguagePod — LanguagePod implementation for Go TDD cycles.
 
 Executes inside a rootless Podman container via PodmanOrchestrator + GoRunner
-(acezero-jww) — previously ran go test/gofmt/go vet directly on the
-host via subprocess, with none of the isolation Python and TypeScript pods
-get (--network none, --cap-drop=all, read-only workspace, gosec static
+— previously ran go test/gofmt/go vet directly on the host via
+subprocess, with none of the isolation Python and TypeScript pods get
+(--network none, --cap-drop=all, read-only workspace, gosec static
 scanning). LLM generates Go test stubs (run_red) and implementation code
 (run_green) directly (no separate GoWorkerAgent, matching the pre-existing
 convention). run_refactor runs gofmt + go vet inside the sandbox, without
@@ -75,15 +75,15 @@ class GoLanguagePod:
         self._orchestrator = orchestrator
         self._playbook_manager = playbook_manager
         # Optional acezero.retrieval.service.InstitutionalKnowledgeService (CGR3),
-        # mirrors WorkerAgent's own retrieval_service (acezero#66).
+        # mirrors WorkerAgent's own retrieval_service.
         # None preserves the unconditional-dump behavior exactly.
         self._retrieval_service = retrieval_service
-        # Real signal for RetrievalContext (acezero#66 gap 2) -- see
+        # Real signal for RetrievalContext -- see
         # WorkerAgent's own fields of the same name for the full rationale.
         # project_path comes from project_root, already tracked above.
         self._team_id = team_id
         self._project_id = project_id
-        # Multi-file GREEN only (follow-up to acezero#64/#68) -- there
+        # Multi-file GREEN only -- there
         # is no general single-file patch mode here; a coordinated multi-file
         # edit is inherently patch-shaped (no whole-file multi-file
         # alternative to fall back to), so spec.extra_target_files alone is
@@ -93,7 +93,7 @@ class GoLanguagePod:
         self._patch_escalation_threshold = patch_escalation_threshold
         self._patch_failure_counts: dict[str, int] = {}
         # Multi-file GREEN: the cycle each target set's failure count
-        # belongs to, and its last PATCH_APPLY_FAILED reason (#80).
+        # belongs to, and its last PATCH_APPLY_FAILED reason.
         self._multi_file_cycle: dict[str, int] = {}
         self._multi_file_last_error: dict[str, str] = {}
         # features/usage_meter.feature: tokens, calls, cost and model.
@@ -161,7 +161,7 @@ class GoLanguagePod:
 
     def _run_multi_file_green(self, spec: PodSpec, test_code: str) -> PhaseResult:
         """Coordinated GREEN across implementation_file + extra_target_files
-        in one atomic patch (follow-up to acezero#64/#68) -- e.g. a
+        in one atomic patch -- e.g. a
         change spanning a new sentinel error in one file and a function
         using it in another. Every target file must already exist -- this
         edits existing files, it doesn't create new ones. REFACTOR still
@@ -179,7 +179,7 @@ class GoLanguagePod:
             )
 
         file_key = "|".join(str(p) for p in all_targets)
-        # Per-cycle budget (#80): a count carried over from an earlier
+        # Per-cycle budget: a count carried over from an earlier
         # cycle's exhausted attempts would escalate every later cycle
         # before a single patch attempt.
         if self._multi_file_cycle.get(file_key) != spec.cycle_number:
@@ -207,7 +207,7 @@ class GoLanguagePod:
             self._record_usage(spec.cycle_number)
             return PhaseResult(passed=False, output="", error=str(exc))
 
-        # Unmarked blocks (no "### FILE:" line) go to the primary module (#81).
+        # Unmarked blocks (no "### FILE:" line) go to the primary module.
         patch_result = apply_multi_file_patch(
             existing_by_file, patch_text, default_file=spec.implementation_file.name,
         )
@@ -410,7 +410,7 @@ _GO_CODE_START = re.compile(r"^(package\s|import\s|func\s|type\s|var\s|const\s)"
 
 
 def _extract_code(content: str) -> str:
-    # Closing fence = a line of its own; code may hold ``` in a string (#101).
+    # Closing fence = a line of its own; code may hold ``` in a string.
     match = re.search(r"```(?:go)?\n(.*?)^[ \t]*```[ \t]*$", content, re.DOTALL | re.MULTILINE)
     if match:
         return match.group(1).strip()

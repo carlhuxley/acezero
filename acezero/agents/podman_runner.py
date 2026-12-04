@@ -12,6 +12,7 @@ Tests skip gracefully when podman is absent.
 """
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import threading
@@ -21,6 +22,7 @@ from pathlib import Path
 from acezero.agents.podman_orchestrator import PulseResult, canonical_hash
 from acezero.ui.broadcaster import broadcast_event, current_phase
 from acezero.ui.events import ExecutionStreamEvent
+from acezero.utils.pulse_verdict import check_pulse
 
 _REMOTE_WS = "/workspace"
 _BANDIT_COMMAND = (
@@ -30,7 +32,12 @@ _BANDIT_COMMAND = (
 # features/call_trace.feature: the pytest plugin trace_functions loads, and
 # the most one trace may take (about one more run of the failing tests).
 _CALLTRACE_PLUGIN = Path(__file__).resolve().parent.parent / "harness" / "ace_calltrace.py"
+_VERDICT_PLUGIN = Path(__file__).resolve().parent.parent / "harness" / "ace_verdict.py"
 _TRACE_LIMIT_SECONDS = 120
+_REAP_SCRIPT = (
+    'for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" -gt 2 ] && '
+    '[ "$p" != "$$" ] && kill -9 "$p" 2>/dev/null; done; true'
+)
 
 
 def _run_streaming(
@@ -145,6 +152,7 @@ class PodmanRunner:
         pids_limit: str = "100",
         test_timeout: int = 10,
         writable_workdir: bool = False,
+        pulse_timeout: int = 300,
     ) -> None:
         self._image = image
         self._name = container_name or f"harness_{uuid.uuid4().hex[:8]}"
@@ -160,6 +168,7 @@ class PodmanRunner:
         # characterization+extraction+Go-synthesis migration run.
         self._pids_limit = pids_limit
         self._test_timeout = test_timeout
+        self._pulse_timeout = pulse_timeout
         # RED/GREEN pods keep pytest's cwd on the read-only /workspace mount so
         # generated code can't rewrite its own test file mid-run. Validation
         # runners (validate_module, ContractValidator, the `ace project`
@@ -315,27 +324,63 @@ class PodmanRunner:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content)
 
+    def _reap_strays(self) -> None:
+        """Kill stray processes in this container, preserving init and sleep."""
+        subprocess.run(
+            ["podman", "exec", self._name, "sh", "-c", _REAP_SCRIPT],
+            capture_output=True,
+        )
+
     def send_pulse(self, files: dict[str, str]) -> PulseResult:
-        self._write_workspace(files)
+        token = secrets.token_hex(16)
+        self._write_workspace({**files, "_ace_verdict.py": _VERDICT_PLUGIN.read_text()})
 
         # cwd on /tmp (writable tmpfs) for validation runners; on the read-only
         # /workspace for RED/GREEN pods. Either way pytest collects from
         # /workspace and the mount stays read-only.
         workdir = "/tmp" if self._writable_workdir else _REMOTE_WS
+        pytest_cmd = [
+            "podman",
+            "exec",
+            "--workdir",
+            workdir,
+            "--env",
+            f"PYTHONPATH={_REMOTE_WS}",
+            "--env",
+            f"ACE_VERDICT_TOKEN={token}",
+            self._name,
+            "timeout",
+            "-k",
+            "5",
+            str(self._pulse_timeout),
+            # -B: don't write __pycache__/.pyc; -p no:cacheprovider: don't
+            # write .pytest_cache — the workspace mount is read-only.
+            # --showlocals: each failing frame's locals, which the
+            # failure digest keeps for GREEN after its E lines
+            # (features/pytest_failure_digest.feature part 3).
+            "python",
+            "-B",
+            "-P",
+            "-m",
+            "pytest",
+            _REMOTE_WS,
+            "-v",
+            "--tb=short",
+            "--showlocals",
+            f"--timeout={self._test_timeout}",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "_ace_verdict",
+        ]
+        self._reap_strays()
         pytest_result = _run_streaming(
-            [
-                "podman", "exec", "--workdir", workdir, self._name,
-                # -B: don't write __pycache__/.pyc; -p no:cacheprovider: don't
-                # write .pytest_cache — the workspace mount is read-only.
-                # --showlocals: each failing frame's locals, which the
-                # failure digest keeps for GREEN after its E lines
-                # (features/pytest_failure_digest.feature part 3).
-                "python", "-B", "-m", "pytest", _REMOTE_WS, "-v", "--tb=short", "--showlocals",
-                f"--timeout={self._test_timeout}", "-p", "no:cacheprovider",
-            ],
+            pytest_cmd,
+            timeout=self._pulse_timeout + 30,
         )
+        check = check_pulse(pytest_result.returncode, pytest_result.stdout, token)
 
-        # Runs AFTER pytest, not before (acezero-rli) — by the time a
+        # Runs AFTER pytest, not before — by the time a
         # HIGH finding aborts the cycle (podman_orchestrator.py's Security
         # gate), the code has already executed once inside the container.
         # This is a commit-time/retry gate, not a pre-execution check; the
@@ -348,10 +393,23 @@ class PodmanRunner:
         # Hash computed from host-side files (same bytes as container via bind mount)
         h_executed = self._compute_workspace_hash(list(files.keys()))
 
+        timed_out = pytest_result.returncode in (124, 137)
+        verdict_failed = pytest_result.returncode == 0 and not check.passed
+
+        if verdict_failed:
+            stderr = f"verdict check failed: {check.reason}\n" + pytest_result.stderr
+        elif timed_out:
+            stderr = (
+                f"pulse timed out after {self._pulse_timeout}s: "
+                "test collection or a test did not finish\n" + pytest_result.stderr
+            )
+        else:
+            stderr = pytest_result.stderr
+
         return PulseResult(
-            exit_code=pytest_result.returncode,
-            stdout=pytest_result.stdout,
-            stderr=pytest_result.stderr,
+            exit_code=1 if verdict_failed else pytest_result.returncode,
+            stdout=check.stdout,
+            stderr=stderr,
             **_parse_bandit(bandit_result.stdout or bandit_result.stderr),
             h_executed=h_executed,
         )
@@ -370,6 +428,7 @@ class PodmanRunner:
             plugin = _CALLTRACE_PLUGIN.read_text()
             self._write_workspace({**files, "_ace_calltrace.py": plugin})
             workdir = "/tmp" if self._writable_workdir else _REMOTE_WS
+            self._reap_strays()
             result = _run_streaming(
                 [
                     "podman", "exec", "--workdir", workdir,
@@ -381,7 +440,7 @@ class PodmanRunner:
                     # running in the container, so the limit is enforced
                     # inside it; the host-side timeout is only a backstop.
                     "timeout", "-k", "5", str(_TRACE_LIMIT_SECONDS),
-                    "python", "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                    "python", "-B", "-P", "-m", "pytest", "-q", "-p", "no:cacheprovider",
                     "-p", "_ace_calltrace", f"--timeout={self._test_timeout}",
                     *(f"{_REMOTE_WS}/{test_id}" for test_id in test_ids),
                 ],

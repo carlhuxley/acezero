@@ -34,9 +34,9 @@ class DirectiveWriter:
         # features/curation_directive.feature part 3: every project's playbook
         # lives in ACE's own data/playbooks, the store `ace tdd` uses, so
         # project_root no longer chooses the store (it opened
-        # <project>/data/playbooks, and sample-backend's directives could
-        # only be applied from the acezero checkout). storage_path is
-        # for tests.
+        # <project>/data/playbooks, so another project's directives could
+        # only be applied from ACE's own checkout). storage_path is for
+        # tests.
         self.manager = PlaybookManager(storage_path=str(storage_path) if storage_path else None)
         self.audit_client = LocalAuditClient(audit_url or default_local_audit_url())
         # A lesson that evicts unproven bullets to fit its section's budget
@@ -65,13 +65,13 @@ class DirectiveWriter:
         )
 
     def add(
-        self, playbook_id: str, section: str, content: str, reason: str, *, curated: bool = True,
+        self, playbook_id: str, section: str, content: str, reason: str, *, curated: bool = False,
     ) -> str | None:
         """Add a bullet through apply_delta (so redundancy checking and section
-        budgets apply as for learned bullets). Curated (the default), it is
+        budgets apply as for learned bullets). Curated, it is
         tagged CURATED_TAG: a person approved it, so GREEN serves it on every
         cycle and eviction never removes it (features/curated_rules.feature).
-        With curated=False it is untagged, served only when retrieved, like
+        With curated=False (the default) it is untagged, served only when retrieved, like
         a learned bullet. Returns its id, or None when dropped as redundant.
         Emits PATTERN_LEARNED with source "curation_directive" and curated
         for an added bullet."""

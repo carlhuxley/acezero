@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for PythonLanguagePod (acezero-h3r).
+"""Tests for PythonLanguagePod.
 
-Rewritten for the worker + orchestrator architecture (acezero-vzp) —
+Rewritten for the worker + orchestrator architecture —
 the original PythonLanguagePod(agent) constructor and internal
 _write_test/_write_minimal_code/_refactor_code/_run_tests delegation were
 removed in an earlier commit in favour of WorkerAgent + PodmanOrchestrator.
@@ -130,7 +130,7 @@ class TestRunRed:
         pod._orchestrator.pulse.assert_not_called()
 
     def test_prose_reply_is_rejected_with_a_reply_format_hint_not_a_test_fix(self, tmp_path):
-        # #94: a model that answers in prose produced "RED aborted: invalid
+        # a model that answers in prose produced "RED aborted: invalid
         # character '’' (U+2019) (<unknown>, line 1)" -- the retry was told
         # to fix its *test*, and nobody could see what the reply was.
         pod = make_pod(tmp_path)
@@ -150,7 +150,7 @@ class TestRunRed:
 
 
 # ---------------------------------------------------------------------------
-# Sibling module inclusion (#61) -- a module under `ace tdd` that legitimately
+# Sibling module inclusion -- a module under `ace tdd` that legitimately
 # imports another already-built project module used to fail every RED/GREEN/
 # REFACTOR cycle at ModuleNotFoundError, since only the test and impl files
 # were ever pulsed into the sandbox.
@@ -267,7 +267,7 @@ class TestRunGreen:
 
 
 # ---------------------------------------------------------------------------
-# run_green — patch mode (#53 diff-based-editing follow-up)
+# run_green — patch mode (diff-based editing)
 #
 # Opt-in via use_patch_mode=True. Only engages when there's an existing
 # implementation to patch against; a fresh file still goes through
@@ -370,7 +370,7 @@ class TestRunGreenPatchMode:
         assert pod._worker.generate_patch.call_count == 2
 
         # Threshold (2) now reached -- the next attempt escalates with no
-        # model call; an existing file is never regenerated whole (#113 part 2).
+        # model call; an existing file is never regenerated whole.
         result3 = pod.run_green(s)
         assert result3.error.startswith("GREEN_PATCH_ESCALATED:")
         pod._worker.generate_implementation.assert_not_called()
@@ -394,10 +394,10 @@ class TestRunGreenPatchMode:
 
 
 class TestRunGreenProtectedShape:
-    """#70: a scaffolded module's ProtectedShape locks its signatures against
+    """A scaffolded module's ProtectedShape locks its signatures against
     the patch path (apply_patch's own check). A real end-to-end run once
     found a signature change slipping through the whole-file escalation
-    fallback; since #113 part 2 an existing file is never regenerated
+    fallback; now an existing file is never regenerated
     whole, so reaching the threshold escalates instead."""
 
     def _shape(self, source: str):
@@ -462,7 +462,7 @@ class TestProtectedSymbols:
 
 
 class TestRunGreenEscalation:
-    """Repair-ceiling escalation (#40, extended to this path): run_green's
+    """Repair-ceiling escalation (extended to this path): run_green's
     escalate=True kwarg temporarily swaps in a stronger client for exactly
     one call, keeps token accounting working for it, and gives that call a
     clean patch-failure count instead of forcing it straight to whole-file."""
@@ -598,7 +598,7 @@ class TestRunGreenEscalation:
 
 
 # ---------------------------------------------------------------------------
-# run_green — multi-file GREEN (acezero#64)
+# run_green — multi-file GREEN
 #
 # spec.extra_target_files lets one GREEN cycle apply a coordinated patch
 # across implementation_file + one or more already-existing sibling files
@@ -770,7 +770,7 @@ class TestRunGreenMultiFile:
         assert result.error.startswith("PATCH_APPLY_FAILED:")
 
     def test_unmarked_patch_applies_to_the_primary_module(self, tmp_path):
-        # #81: haiku often omits every "### FILE:" marker; a correct edit to
+        # haiku often omits every "### FILE:" marker; a correct edit to
         # the primary module must not be thrown away for that.
         s = make_multi_file_spec(tmp_path)
         _write_multi_file_targets(s)
@@ -829,7 +829,7 @@ class TestRunGreenMultiFile:
 # refactored implementation, then pulses test+refactored-impl through the
 # orchestrator. Only commits the refactor to disk if the pulse still passes —
 # a failed refactor must not clobber a working implementation on disk
-# (acezero-3dg; previously this was a no-op verification step that
+# (previously this was a no-op verification step that
 # never called generate_refactor at all).
 # ---------------------------------------------------------------------------
 

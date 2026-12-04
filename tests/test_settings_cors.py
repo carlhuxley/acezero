@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for the Settings CORS safety check (acezero-3ig)."""
+"""Tests for the Settings CORS safety check."""
 import pytest
 from pydantic import ValidationError
 

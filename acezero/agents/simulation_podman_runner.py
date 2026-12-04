@@ -12,8 +12,9 @@ Overrides send_pulse() to run simulation_runner.py (instead of pytest) as
 scenario/invariants JSON payload over stdin exactly as SimulationOracle's
 bare-subprocess path already does -- only the transport changes, not the
 protocol. bandit still runs against the controller code for the same
-defense-in-depth reason every other pod's container runs it, even though
-ImportFilter already screened the code on the host before it got here.
+defense-in-depth reason every other pod's container runs it. ImportFilter
+has also checked the code on the host, but only as a guide for the model:
+it is not a security control.
 
 The trusted oracle code (simulation_runner.py and its direct dependencies)
 is baked into the image at build time (see Containerfile.simulation) --
@@ -24,7 +25,7 @@ import json
 import subprocess
 
 from acezero.agents.podman_orchestrator import PulseResult
-from acezero.agents.podman_runner import PodmanRunner, _parse_bandit
+from acezero.agents.podman_runner import _BANDIT_COMMAND, PodmanRunner, _parse_bandit
 
 _SIM_WORKDIR = "/opt/ace_sim"
 _REMOTE_WS = "/workspace"
@@ -84,6 +85,8 @@ class SimulationPodmanRunner(PodmanRunner):
                 existing.unlink()
         (self._host_ws / _CONTROLLER_FILENAME).write_text(controller_code)
 
+        self._reap_strays()
+
         try:
             sim_proc = subprocess.run(
                 [
@@ -100,7 +103,7 @@ class SimulationPodmanRunner(PodmanRunner):
             raise TimeoutError(f"simulation subprocess timed out after {self._sim_timeout}s") from exc
 
         bandit_result = subprocess.run(
-            ["podman", "exec", self._name, "python", "-m", "bandit", "-r", _REMOTE_WS, "--format", "json", "-q"],
+            ["podman", "exec", self._name, *_BANDIT_COMMAND],
             capture_output=True,
             text=True,
         )

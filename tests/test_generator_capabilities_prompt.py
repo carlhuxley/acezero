@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#90: the Reflector and Curator are told the generator has no tools, so
+"""The Reflector and Curator are told the generator has no tools, so
 they don't write lessons like "grep the class first" that it can't act on."""
 from datetime import UTC, datetime
 from unittest.mock import MagicMock

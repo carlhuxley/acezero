@@ -101,7 +101,7 @@ class FlakyBuilder:
 
 class ConstantEmittingBuilder:
     """Every module it builds defines the same top-level constant -- models
-    the #56 shape (two independently-built modules each needing "the data
+    the shape seen live (two independently-built modules each needing "the data
     file path" as a constant)."""
 
     def build_module(
@@ -113,7 +113,7 @@ class ConstantEmittingBuilder:
 
 class SiblingCallingBuilder:
     """Emits `web` code that calls core_fn() regardless of what the plan
-    declared — models the #30 'plan under-specified the DAG' shape."""
+    declared — models the 'plan under-specified the DAG' shape."""
 
     def __init__(self):
         self.calls: list[tuple[str, set[str]]] = []
@@ -166,7 +166,7 @@ def test_builds_modules_in_topological_order(dirs):
 
 
 def test_a_modules_contract_yaml_reaches_the_architect_call(dirs):
-    """Issue #57 follow-up: a --from-spec-dir module's formal contract text
+    """A --from-spec-dir module's formal contract text
     must reach ModuleArchitect, not just its one-line description."""
     root, src, tests = dirs
     plan = _plan(
@@ -233,7 +233,7 @@ def test_resume_skips_modules_whose_files_exist(dirs):
 
 
 def test_a_failed_module_is_retried_once_automatically(dirs):
-    """Issue #52: a failure already ran Reflector/Curator, writing fresh
+    """A failure already ran Reflector/Curator, writing fresh
     playbook bullets diagnosing it -- retry once with that guidance instead
     of stopping immediately."""
     root, src, tests = dirs
@@ -272,7 +272,7 @@ def test_module_status_is_persisted_after_build(dirs):
 
 def test_resume_rebuilds_a_module_that_previously_failed(dirs):
     """A stale src/test file pair left behind by a failed build must not be
-    treated as a pass just because --resume sees files on disk (issue #52)."""
+    treated as a pass just because --resume sees files on disk."""
     root, src, tests = dirs
     src.mkdir()
     tests.mkdir()
@@ -307,7 +307,7 @@ def test_later_modules_get_prior_modules_as_context(dirs):
 
 
 def test_later_modules_get_prior_shared_constants_as_context(dirs):
-    """Regression for #56: a sibling module's already-defined constant
+    """Regression: a sibling module's already-defined constant
     (e.g. DATA_FILE) is surfaced to the next module's architect, so it can
     reuse the same value instead of independently picking a different one."""
     root, src, tests = dirs
@@ -330,7 +330,7 @@ def test_later_modules_get_prior_shared_constants_as_context(dirs):
 
 def test_declared_dependency_sources_are_handed_to_the_builder(dirs):
     """The builder gets the source of each *declared* upstream module so it
-    can import from it instead of reimplementing (issue #28)."""
+    can import from it instead of reimplementing."""
     root, src, tests = dirs
     plan = _plan(
         ModuleSpec("api", "the api module", depends_on=("db",)),
@@ -345,7 +345,7 @@ def test_declared_dependency_sources_are_handed_to_the_builder(dirs):
 
 
 def test_known_project_modules_includes_every_built_module_not_just_declared_deps(dirs):
-    """Regression for #53's transitive-sibling bug: `api` only declares
+    """Regression for the package inference's transitive-sibling bug: `api` only declares
     `service`, but `known_project_modules` must still include `storage`
     (built earlier, not api's declared dependency) so third-party-package
     inference downstream doesn't mistake it for a PyPI package."""
@@ -369,7 +369,7 @@ def test_transitive_dependency_sources_are_handed_to_the_builder(dirs):
     from storage -- api's validation sandbox needs storage.py mounted too,
     or `from storage import ...` inside service.py raises ModuleNotFoundError
     the moment api's code (transitively) runs it. Same failure this
-    resume hit live once #53 stopped masking it as a missing-package error."""
+    resume hit live once package inference stopped masking it as a missing-package error."""
     root, src, tests = dirs
     plan = _plan(
         ModuleSpec("storage", "the storage module"),
@@ -385,7 +385,7 @@ def test_transitive_dependency_sources_are_handed_to_the_builder(dirs):
 
 def test_undeclared_sibling_call_adds_the_edge_and_rebuilds(dirs):
     """A module that calls a built sibling it never declared gets the edge
-    added and is rebuilt with that sibling wired in (issue #30)."""
+    added and is rebuilt with that sibling wired in."""
     root, src, tests = dirs
     # build_order is lexical (no deps): core, then web. web's code calls core_fn().
     plan = _plan(
@@ -451,7 +451,7 @@ def test_assembly_failure_makes_the_result_unsuccessful(dirs):
 
 def test_dependency_graph_is_persisted_into_the_target_project(dirs):
     """Task B: the graph of the code this run built is a deliverable of the
-    *target* project (root), not acezero's own .ace/ directory."""
+    *target* project (root), not ACE's own .ace/ directory."""
     root, src, tests = dirs
     plan = _plan(
         ModuleSpec("api", "the api module", depends_on=("db",)),
@@ -561,7 +561,7 @@ def test_emits_project_build_completed_audit_event(dirs, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Per-role model wiring (#40) — exercises the real _default_architect /
+# Per-role model wiring — exercises the real _default_architect /
 # _default_builder factories (no architect_factory/builder_factory override).
 # ---------------------------------------------------------------------------
 
@@ -635,7 +635,7 @@ def test_escalation_client_is_disabled_by_default():
 
 class TestAssemblySandboxImage:
     """run_assembly infers third-party imports across every module's real
-    source and installs them into a derived sandbox image (#53). subprocess
+    source and installs them into a derived sandbox image. subprocess
     is mocked throughout -- no real podman needed."""
 
     def test_sandbox_image_build_failure_short_circuits_with_a_clear_message(self, tmp_path):
@@ -678,7 +678,7 @@ class TestAssemblySandboxImage:
         assert runner_cls.call_args.kwargs["image"] == "localhost/ace-harness-deps:abc123"
 
 
-# --- Iterative path routing (issue #59) -------------------------------------
+# --- Iterative path routing -------------------------------------
 
 _TWO_SCENARIO_FEATURE = """Feature: widget
   Scenario: first behavior
@@ -863,7 +863,7 @@ class TestIterativePathRouting:
 
 
 class TestDefaultIterativeRunnerCGR3Wiring:
-    """acezero#66: WorkerAgent's retrieval_service (gap 1) and
+    """WorkerAgent's retrieval_service (gap 1) and
     RetrievalContext signal (gap 2), as wired by ProjectBuilder's own
     _default_iterative_runner -- mirrors acezero/cli/factory.py::build_agent's
     equivalent tests in tests/test_cli_factory.py."""
@@ -915,7 +915,7 @@ class TestDefaultIterativeRunnerCGR3Wiring:
 
 
 class TestDefaultIterativeRunnerEscalationWiring:
-    """Repair-ceiling escalation (#40, extended to this path): ProjectBuilder
+    """Repair-ceiling escalation (extended to this path): ProjectBuilder
     already accepts/stores escalation_llm/escalation_model_id (used today
     only by _default_builder, the batch path) -- _default_iterative_runner
     must thread the same fields into both the PythonLanguagePod and the
@@ -980,11 +980,11 @@ def _scaffolded_module(name, contract_yaml, feature_path, depends_on=()):
 
 
 class TestContractScaffoldingIntegration:
-    """#70: a module whose contract_yaml validates against
+    """A module whose contract_yaml validates against
     module_contract_schema.ContractDocument gets pre-seeded with a
-    deterministic scaffold, forced patch mode (independent of #71's
+    deterministic scaffold, forced patch mode (independent of the
     diff_editing opt-in -- the lock requires it), and a ProtectedShape lock.
-    A module without one still gets use_patch_mode (per #71, defaulting to
+    A module without one still gets use_patch_mode (defaulting to
     ProjectBuilder's own diff_editing setting) but no protected_shape --
     already covered by TestIterativePathRouting above, which uses plain
     ModuleSpecs with no parsed_contract."""
@@ -1033,7 +1033,7 @@ class TestContractScaffoldingIntegration:
         assert "Widget" in seen_kwargs["protected_shape"].classes
 
     def test_non_scaffolded_module_passes_no_protected_shape_and_defaults_patch_mode_off(self, dirs):
-        # #71: a non-scaffolded module never gets a ProtectedShape (nothing
+        # a non-scaffolded module never gets a ProtectedShape (nothing
         # was pre-seeded for the lock to protect), and use_patch_mode
         # defaults to False absent --diff-editing -- same whole-file
         # regeneration as before this issue's fix, just now an explicit
@@ -1055,7 +1055,7 @@ class TestContractScaffoldingIntegration:
         assert seen_kwargs.get("protected_shape") is None
 
     def test_non_scaffolded_module_respects_diff_editing_opt_in(self, dirs):
-        # #71: ace project had no --diff-editing flag at all -- every
+        # ace project had no --diff-editing flag at all -- every
         # non-scaffolded iterative-path module always did whole-file
         # regeneration regardless of .ace/config.yaml's diff_editing
         # setting. ProjectBuilder(diff_editing=True) is this opt-in's
@@ -1077,7 +1077,7 @@ class TestContractScaffoldingIntegration:
         assert seen_kwargs.get("protected_shape") is None
 
     def test_scaffolded_module_forces_patch_mode_even_without_diff_editing_opt_in(self, dirs):
-        # #70's lock requires patch mode to mean anything -- it's forced
+        # The scaffold's lock requires patch mode to mean anything -- it's forced
         # regardless of the user's --diff-editing preference, not merely
         # the default when diff_editing is unset.
         root, src, tests = dirs
@@ -1159,7 +1159,7 @@ class TestContractScaffoldingIntegration:
 
 
 class TestScaffoldedModuleWithNoFeatureFile:
-    """Fixing #70: a schema-driven module with NO hand-written .feature
+    """A schema-driven module with NO hand-written .feature
     file must still route to the scaffolded iterative path (via
     module_contract_features.synthesize_feature_from_contract), never fall
     back to the batch path (ModuleTDDBuilder), which has no scaffolding/
@@ -1235,8 +1235,8 @@ class TestScaffoldedModuleWithNoFeatureFile:
 
 
 class TestRenderDependencyContext:
-    """#76: iterative_module_build.dependency_context derives the same
-    import-line + method-cheat-sheet text #73 added for the batch path,
+    """iterative_module_build.dependency_context derives the same
+    import-line + method-cheat-sheet text the batch path uses,
     but reads each dependency's real already-built source from disk --
     topological build order guarantees it exists -- instead of a parsed
     contract, so it works for any dependency, scaffolded or not."""

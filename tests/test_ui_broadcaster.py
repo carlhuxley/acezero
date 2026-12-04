@@ -198,7 +198,7 @@ class TestProjectRootDefaulting:
 
 
 class TestPhaseContext:
-    """current_phase() backs issue #77's incremental "chunk" streaming --
+    """current_phase() backs incremental "chunk" streaming --
     unlike _current_project_root, this MUST be thread-local: a caller may
     run several TDDCycleRunners concurrently in a ThreadPoolExecutor, so a plain global would let one model's GREEN phase
     clobber another's in-flight RED tag."""

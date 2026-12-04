@@ -5,7 +5,7 @@
 # ranking instead of using the local embedder (dead in production), and it
 # embedded whole files instead of path + docstring.
 #
-# Issue #102, follow-up to #101. Build via `ace tdd --impl
+# A follow-up to project_architect_repo_map.feature. Build via `ace tdd --impl
 # acezero/contracts/project_architect.py` in the package sandbox layout. First
 # live run with `diff_editing: true`: GREEN must edit the existing module
 # with SEARCH/REPLACE blocks; nothing outside _repo_map / __init__ changes.

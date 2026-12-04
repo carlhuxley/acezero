@@ -1,11 +1,11 @@
 # STATUS (2026-10-17): BUILT. One ace tdd run (openrouter/openai/gpt-6-luna), 3/3
-# scenarios GREEN first try, first live run with cgr3_retrieval on (#98).
+# scenarios GREEN first try, first live run with cgr3_retrieval on.
 # Generated tests kept; the generated implementation was replaced on host
 # review (it bypassed the checker, added its own name-overlap skip that fires
 # with no checker configured, made implementation_file optional, and stripped
-# docstrings) with the #87-shaped exact_only change.
+# docstrings) with the exact_only change.
 #
-# Issue #99, follow-up to #87. Built via `ace tdd --impl
+# Built via `ace tdd --impl
 # acezero/agents/polyglot_tdd_runner.py` in the package sandbox layout.
 #
 # PolyglotTDDRunner.run_from_feature folds a whole .feature into one

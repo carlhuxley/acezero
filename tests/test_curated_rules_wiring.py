@@ -55,10 +55,12 @@ def _served_ids(response):
 # -- DirectiveWriter --------------------------------------------------------
 
 
-def test_directive_lessons_are_added_curated(tmp_path, manager):
+def test_directive_lessons_marked_curated_are_added_curated(tmp_path, manager):
     writer = DirectiveWriter(tmp_path, storage_path=tmp_path / "data" / "playbooks")
 
-    new_id = writer.add("pb1", _STRATEGIES, "End every file with one trailing newline.", "hand fix")
+    new_id = writer.add(
+        "pb1", _STRATEGIES, "End every file with one trailing newline.", "hand fix", curated=True,
+    )
 
     bullet = next(b for b in writer.manager.get_all_bullets("pb1") if b.id == new_id)
     assert CURATED_TAG in bullet.tags

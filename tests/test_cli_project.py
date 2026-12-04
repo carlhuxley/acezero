@@ -173,7 +173,7 @@ class TestFromSpecDir:
         mock_set.assert_called_once_with(root.resolve())
 
     def test_diff_editing_flag_forwarded_to_project_builder(self, structured_project):
-        # #71: ace project had no --diff-editing flag at all -- it was
+        # ace project had no --diff-editing flag at all -- it was
         # hardcoded off for every non-scaffolded iterative-path module
         # regardless of .ace/config.yaml's diff_editing setting.
         root, spec_dir = structured_project
@@ -194,7 +194,7 @@ class TestFromSpecDir:
         assert kwargs["diff_editing"] is False
 
     def test_project_config_dependency_settings_forwarded_to_project_builder(self, structured_project):
-        # #111 [R7]: features/dependency_policy.feature, "ace project passes
+        # [R7]: features/dependency_policy.feature, "ace project passes
         # both settings from the project config" (written by hand: ace tdd's
         # sandbox has no podman for cmd_project to reach).
         root, spec_dir = structured_project
@@ -320,7 +320,39 @@ def _fake_from_ref(ref: str):
 
 
 class TestRouting:
-    """Model routing / role-based selection / escalation wiring (issue #40)."""
+    """Model routing / role-based selection / escalation wiring."""
+
+    def test_routes_via_the_registered_router_when_two_or_more_candidate_models(self, project, monkeypatch):
+        # features/model_router_plugin.feature: the router comes from the
+        # acezero.model_router plugin point.
+        import acezero.plugins as plugins
+        from tests.conftest import FakeEntryPoint, fake_entry_points
+
+        root, spec = project
+        _write_config(root, "candidate_models:\n  - openrouter/qwen/q1\n  - ollama/q2\n")
+        pa, pb, pl, architect, builder = _patch_deps()
+        router = MagicMock()
+        router.route.return_value.selected_model = "ollama/q2"
+        router.route.return_value.to_payload.return_value = {"selected_model": "ollama/q2"}
+        monkeypatch.setattr(plugins.metadata, "entry_points", fake_entry_points(FakeEntryPoint("fake", value=lambda: router)))
+        with pa, pb, pl, \
+             patch("acezero.cli.factory.llm_client_from_ref", side_effect=_fake_from_ref):
+            cmd_project(_args(spec=spec, project=root))
+        router.route.assert_called_once()
+
+    def test_model_flag_suppresses_routing(self, project, monkeypatch):
+        import acezero.plugins as plugins
+        from tests.conftest import FakeEntryPoint, fake_entry_points
+
+        root, spec = project
+        _write_config(root, "candidate_models:\n  - openrouter/qwen/q1\n  - ollama/q2\n")
+        pa, pb, pl, architect, builder = _patch_deps()
+        router = MagicMock()
+        monkeypatch.setattr(plugins.metadata, "entry_points", fake_entry_points(FakeEntryPoint("fake", value=lambda: router)))
+        with pa, pb, pl, \
+             patch("acezero.cli.factory.llm_client_from_ref", side_effect=_fake_from_ref):
+            cmd_project(_args(spec=spec, project=root, model="openrouter/override"))
+        router.route.assert_not_called()
 
     def test_distinct_architect_and_worker_models_reach_the_builder(self, project):
         root, spec = project

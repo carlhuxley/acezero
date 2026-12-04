@@ -82,7 +82,7 @@ def test_validate_function_accepts_exception_classes():
     assert b._validate_function("def register(): pass\n", spec) is not None  # neither def nor class of that name
 
 
-# Issue #58: a dotted func.name (e.g. "Observation.is_success") names a
+# a dotted func.name (e.g. "Observation.is_success") names a
 # METHOD of an already-defined class. `def Observation.is_success(...):` is
 # not valid Python and can never appear in real code, so the old
 # `f"def {func.name}" not in code` check was guaranteed to fail forever. The
@@ -110,7 +110,7 @@ def test_validate_function_rejects_dotted_method_spec_missing_attachment():
 
 
 def test_validate_function_rejects_the_literal_impossible_dotted_def():
-    # The exact failure mode from issue #58: an LLM that (wrongly) tried to
+    # The exact failure mode seen: an LLM that (wrongly) tried to
     # write `def Observation.is_success(...)` literally can't even compile.
     b = ModuleTDDBuilder(llm_client=SimpleNamespace(model="x"))
     spec = FunctionSpec("Observation.is_success", "(self) -> bool", "d")
@@ -179,7 +179,7 @@ def test_dep_import_lines_lists_public_symbols_grouped_by_module():
 
 
 def test_upstream_method_cheat_sheet_lists_methods_with_real_signatures():
-    # The exact real-world failure from #73: a dependent module imported
+    # The exact real-world failure: a dependent module imported
     # `attach`/`children_of` as free functions -- they're real methods on
     # DiscoveryTree, not top-level symbols at all.
     deps = {
@@ -322,7 +322,7 @@ def test_redeclared_upstream_ignores_a_method_named_like_an_upstream_symbol():
 def test_locally_redefined_dependency_triggers_a_repair_pass():
     b = _builder(max_repair_attempts=1)
     # the isolated per-function build hands back code that reimplements an
-    # upstream symbol (add_edge) — exactly the Haiku failure mode from #28.
+    # upstream symbol (add_edge) — exactly the Haiku failure mode seen live.
     b._build_function = lambda **_: FunctionBuildResult(
         function_name="bump",
         code="def add_edge(a, b):\n    return None\n\ndef bump():\n    return 1\n",
@@ -352,7 +352,7 @@ def test_repair_loop_stops_if_repair_returns_unchanged_code():
 
 
 # ---------------------------------------------------------------------------
-# Repair-ceiling escalation (#40)
+# Repair-ceiling escalation
 # ---------------------------------------------------------------------------
 
 class _FakeAudit:
@@ -468,7 +468,7 @@ def test_repair_llm_client_is_used_by_the_real_repair_module_body_not_main_llm()
 
 
 # ---------------------------------------------------------------------------
-# LEARN pass (#33)
+# LEARN pass
 # ---------------------------------------------------------------------------
 
 class _FakeReflector:
@@ -532,8 +532,8 @@ def test_learn_pass_never_fails_the_build():
     assert result.learned_bullets == []
 
 
-class _FakeLearnGate:
-    """LearnGate double: rejects every proposal (curator_mode "dream")."""
+class _RejectingGate:
+    """Learning gate double: rejects every proposal."""
 
     def __init__(self):
         self.calls = []
@@ -545,7 +545,7 @@ class _FakeLearnGate:
 
 def test_learn_pass_routes_through_learn_gate_when_set():
     b = _learning_builder()
-    b._learn_gate = _FakeLearnGate()
+    b._learn_gate = _RejectingGate()
     with patch.object(b, "_run_integration_tests", return_value=({"bumps": True}, [])):
         result = b.build_module(_contract())
     assert len(b._learn_gate.calls) == 1

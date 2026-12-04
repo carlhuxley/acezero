@@ -43,7 +43,7 @@ class TypeScriptLanguagePod:
         self._project_root = project_root
         # features/usage_meter.feature: tokens, calls, cost and model.
         self._usage = UsageMeter()
-        # Multi-file GREEN only (follow-up to acezero#64/#68) -- there
+        # Multi-file GREEN only -- there
         # is no general single-file patch mode here, unlike PythonLanguagePod;
         # a coordinated multi-file edit is inherently patch-shaped (no
         # whole-file multi-file alternative exists to fall back to), so
@@ -53,7 +53,7 @@ class TypeScriptLanguagePod:
         self._patch_escalation_threshold = patch_escalation_threshold
         self._patch_failure_counts: dict[str, int] = {}
         # Multi-file GREEN: the cycle each target set's failure count
-        # belongs to, and its last PATCH_APPLY_FAILED reason (#80).
+        # belongs to, and its last PATCH_APPLY_FAILED reason.
         self._multi_file_cycle: dict[str, int] = {}
         self._multi_file_last_error: dict[str, str] = {}
         self._usage.wrap(self._worker.llm_client)
@@ -150,7 +150,7 @@ class TypeScriptLanguagePod:
 
     def _run_multi_file_green(self, spec: PodSpec, test_code: str) -> PhaseResult:
         """Coordinated GREEN across implementation_file + extra_target_files
-        in one atomic patch (follow-up to acezero#64/#68) -- e.g. a
+        in one atomic patch -- e.g. a
         change spanning a type added in one module and a function using it
         in another. Every target file must already exist -- this edits
         existing files, it doesn't create new ones. extra_target_files must
@@ -168,7 +168,7 @@ class TypeScriptLanguagePod:
             )
 
         file_key = "|".join(str(p) for p in all_targets)
-        # Per-cycle budget (#80): a count carried over from an earlier
+        # Per-cycle budget: a count carried over from an earlier
         # cycle's exhausted attempts would escalate every later cycle
         # before a single patch attempt.
         if self._multi_file_cycle.get(file_key) != spec.cycle_number:
@@ -195,7 +195,7 @@ class TypeScriptLanguagePod:
             self._record_usage(spec.cycle_number)
             return PhaseResult(passed=False, output="", error=str(exc))
 
-        # Unmarked blocks (no "### FILE:" line) go to the primary module (#81).
+        # Unmarked blocks (no "### FILE:" line) go to the primary module.
         patch_result = apply_multi_file_patch(
             existing_by_file, patch_text, default_file=spec.implementation_file.name,
         )

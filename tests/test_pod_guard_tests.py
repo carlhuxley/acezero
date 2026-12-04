@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#86: GREEN/REFACTOR pulses also run the project's other test files that
+"""GREEN/REFACTOR pulses also run the project's other test files that
 import the target module, so a change that breaks them can't "pass".
 
 Seen live: a REFACTOR of collaborator_summary.py broke 10 of another

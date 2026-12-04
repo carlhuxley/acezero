@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for acezero/utils/third_party_imports.py (#53)."""
+"""Tests for acezero/utils/third_party_imports.py."""
 
 from acezero.utils.third_party_imports import infer_third_party_packages
 

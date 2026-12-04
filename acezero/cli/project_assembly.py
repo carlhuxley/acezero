@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Assembly for `ace project` (issue #118): once every module is built, the
+"""Assembly for `ace project`: once every module is built, the
 whole project's tests run together in one sandbox, plus, when the project
-has an entry module, a check that it runs as a script (issue #115). Moved
+has an entry module, a check that it runs as a script. Moved
 out of project_builder.py."""
 
 from pathlib import Path

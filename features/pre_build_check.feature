@@ -9,7 +9,7 @@
 #     --scenario "The check sends the build's other target files"
 #     --model openrouter/openai/gpt-6-luna-pro
 #
-# Built 13 of 14 (2026-11-13). Left, in #106: "ace tdd reports the check"
+# Built 13 of 14 (2026-11-13). Left: "ace tdd reports the check"
 # (the code is in; its test is not). To build it, add --skip-passed: `ace tdd --feature features/pre_build_check.feature
 #   --impl acezero/agents/python_language_pod.py
 #   --edit acezero/agents/iterative_tdd_runner.py --edit acezero/cli/main.py
@@ -47,7 +47,7 @@
 #   scipy, which the sandbox lacks (fixed since in tests/conftest.py). Each scenario still paid for RED, three GREEN
 #   attempts and reflection.
 # - PythonLanguagePod._guard_tests resolves the other test files that guard
-#   the target, dropping those that fail at baseline (#86), but only at the
+#   the target, dropping those that fail at baseline, but only at the
 #   first GREEN, after RED's model calls; in that build its log line came
 #   six minutes into cycle 1. It reports what it dropped only in ace.log.
 #

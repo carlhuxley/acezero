@@ -4,7 +4,7 @@
 """Regression: generated code that itself contains a markdown fence string
 must be extracted whole.
 
-Reproduced live (#101 ace tdd run): a RED test asserted
+Reproduced live (in an ace tdd run): a RED test asserted
 `assert "```python" in prompt`. Every extractor ended the code block at the
 first ``` anywhere in the reply, so the test file was cut mid-string and
 RED aborted twice with "unterminated string literal (line 35)". A closing

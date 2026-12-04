@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for PolyglotTDDRunner (acezero-bz8)."""
+"""Tests for PolyglotTDDRunner."""
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -232,7 +232,7 @@ class TestPodFactory:
 
 
 # ---------------------------------------------------------------------------
-# PolyglotTDDRunner -> PodFactory wiring (acezero: PolyglotTDDRunner
+# PolyglotTDDRunner -> PodFactory wiring (PolyglotTDDRunner
 # used to call factory.create(language) with no kwargs, which KeyErrors
 # against the real PodFactory outside of tests that mock the factory)
 # ---------------------------------------------------------------------------

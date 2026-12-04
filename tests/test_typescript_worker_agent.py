@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for TypeScriptWorkerAgent (acezero#66: CGR3 retrieval wiring)."""
+"""Tests for TypeScriptWorkerAgent (CGR3 retrieval wiring)."""
 from unittest.mock import MagicMock
 
 from acezero.agents.language_pod import PodSpec
@@ -58,7 +58,7 @@ class TestGetHardRules:
         assert w.last_retrieved_bullet_ids == []
 
     def test_retrieval_service_present_uses_its_apply_list_not_the_full_playbook(self, tmp_path):
-        # acezero#66: a configured retrieval_service (CGR3) takes
+        # a configured retrieval_service (CGR3) takes
         # priority over the unconditional get_bullets_with_ids() dump, even
         # when a playbook_manager is ALSO set.
         from acezero.retrieval.schemas import KnowledgeResponse, RankedBullet
@@ -96,7 +96,7 @@ class TestGetHardRules:
         assert args[0] == "Process an order"
 
     def test_retrieval_service_receives_a_populated_retrieval_context(self, tmp_path):
-        # acezero#66 gap 2: context=None meant CGR3's team/tech_stack/
+        # context=None meant CGR3's team/tech_stack/
         # project scoring dimensions never had anything real to score against.
         from acezero.retrieval.schemas import KnowledgeResponse, RetrievalContext
 
@@ -155,7 +155,7 @@ class TestGetHardRules:
 
 
 # ---------------------------------------------------------------------------
-# generate_multi_file_patch (follow-up to acezero#64/#68)
+# generate_multi_file_patch
 # ---------------------------------------------------------------------------
 
 _MULTI_FILE_TS_SR_BLOCK = (

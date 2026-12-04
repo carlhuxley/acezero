@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for Hash-Lock protocol in PodmanOrchestrator (acezero-2dx)."""
+"""Tests for Hash-Lock protocol in PodmanOrchestrator."""
 import subprocess
 import sys
 import tempfile

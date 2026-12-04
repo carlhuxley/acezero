@@ -3,7 +3,7 @@
 #           --impl acezero/utils/lesson_memory.py \
 #           --model openrouter/openai/gpt-6-luna-pro
 #
-# Spec lint (#112): tests/test_lesson_memory.py::
+# Spec lint: tests/test_lesson_memory.py::
 # test_the_default_budget_is_2000_characters pins a prompt that shares its
 # header line with this spec's examples but holds different lessons; the
 # test and spec agree, nothing to update.

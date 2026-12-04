@@ -77,7 +77,7 @@ class TestDataclassScenarios:
         """The exact real-world gap this closes: a dataclass-kind entry
         (e.g. discovery_tree's DiscoveryTree) can carry its own real methods
         (attach, children_of) that a dependent module can hallucinate as
-        free functions (#73) if they're never exercised by a scenario."""
+        free functions if they're never exercised by a scenario."""
         doc = _doc(
             "module: m\npublic_api:\n"
             "  - name: Tree\n    kind: mutable_dataclass\n"
@@ -164,7 +164,7 @@ class TestFixtureFactoryAwareness:
         assert not any("value: int" in s for s in steps)
 
     def test_dataclass_scenario_step_warns_the_factory_is_not_a_pytest_fixture(self):
-        """#75: a real live run found the model sometimes writing
+        """A real live run found the model sometimes writing
         `def test_x(make_valid_node):`, treating the factory as a pytest
         fixture to inject rather than a plain function to import and call."""
         doc = _doc(

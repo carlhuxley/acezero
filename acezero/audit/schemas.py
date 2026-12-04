@@ -5,7 +5,7 @@
 Audit event schemas.
 
 These schemas are shared between the audit client (in ACE agents) and
-the audit service. They define the structure of audit events and queries.
+the audit store. They define the structure of audit events and queries.
 """
 
 import hashlib
@@ -38,7 +38,7 @@ class AuditEventType(str, Enum):  # noqa: UP042 -- str+Enum kept; StrEnum change
     CONTRACT_DECOMPOSED = "contract_decomposed"   # Requirement split into contracts
 
     # Broker / routing events
-    ROUTING_DECISION = "routing_decision"         # AdaptiveBroker picked a model
+    ROUTING_DECISION = "routing_decision"         # A model router picked a model
     ESCALATION_TRIGGERED = "escalation_triggered" # Repair ceiling hit — retried against a stronger/fallback model
 
     # Multi-module project build
@@ -62,7 +62,7 @@ class AuditEventType(str, Enum):  # noqa: UP042 -- str+Enum kept; StrEnum change
     CONFIG_CHANGED = "config_changed"             # Configuration change
     PLAYBOOK_BULLET_DEPRECATED = "playbook_bullet_deprecated"  # Bullet removed for negative causal uplift
     PLAYBOOK_BULLET_EVICTED = "playbook_bullet_evicted"  # Bullet removed to keep a section within its token budget
-    RULE_REJECTED = "rule_rejected"               # DreamCurator rejected a proposed rule for historical regressions
+    RULE_REJECTED = "rule_rejected"               # A learning gate rejected a proposed rule
     PATTERN_SUPPRESSED = "pattern_suppressed"     # A learned lesson matched a reviewer-rejected one (lesson_memory)
     PLAYBOOK_BULLET_SUPERSEDED = "playbook_bullet_superseded"  # A curator lesson replaced a bullet via [supersedes: ...]
 

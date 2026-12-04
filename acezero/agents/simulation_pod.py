@@ -96,10 +96,10 @@ class SimulationPod:
         # ("no playbook-injection point" gap).
         self._playbook_manager = playbook_manager
         # Optional acezero.retrieval.service.InstitutionalKnowledgeService (CGR3),
-        # mirrors WorkerAgent's own retrieval_service (acezero#66).
+        # mirrors WorkerAgent's own retrieval_service.
         # None preserves the unconditional-dump behavior exactly.
         self._retrieval_service = retrieval_service
-        # Real signal for RetrievalContext (acezero#66 gap 2) -- see
+        # Real signal for RetrievalContext -- see
         # WorkerAgent's own fields of the same name for the full rationale.
         # project_path comes from project_root, already tracked above.
         self._team_id = team_id
@@ -382,7 +382,7 @@ _PY_CODE_START = re.compile(r"^(import\s|from\s|def\s|class\s)", re.MULTILINE)
 
 
 def _extract_code(content: str) -> str:
-    # Closing fence = a line of its own; code may hold ``` in a string (#101).
+    # Closing fence = a line of its own; code may hold ``` in a string.
     match = re.search(r"```(?:python)?\n(.*?)^[ \t]*```[ \t]*$", content, re.DOTALL | re.MULTILINE)
     if match:
         return match.group(1).strip()

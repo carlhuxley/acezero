@@ -1,4 +1,4 @@
-# Issue #128 pass 2a: ace tdd writes its phases and code to the build
+# Pass 2a: ace tdd writes its phases and code to the build
 # event log (acezero/ui/build_events.py, pass 1). Two passes and a hand
 # step, so each build keeps its guard tests passing:
 #   Pass 1, the cycle runner ([R1]-[R6]):
@@ -19,7 +19,7 @@
 #     --test tests/test_cycle_events_wiring.py
 #     --scenario "The iterative runner hands its event log to each cycle"
 #     --model openrouter/openai/gpt-6-luna-pro
-#   Pass 3, more of the cycle (#128 pass 2b, [R10]-[R15]); build
+#   Pass 3, more of the cycle ([R10]-[R15]); build
 #   features/build_events.feature's R8 first:
 #   ace tdd --feature features/cycle_events.feature
 #     --impl acezero/agents/tdd_cycle_runner.py
@@ -31,7 +31,7 @@
 #     --scenario "Learned bullets are recorded with their playbook"
 #     --scenario "Each audit record written is recorded"
 #     --model openrouter/openai/gpt-6-luna-pro
-#   Pass 4 (#128 pass 2c): delete
+#   Pass 4: delete
 #   test_r15_audit_records_are_logged_in_order_and_audit_failures_do_not_break_cycle
 #   from tests/test_cycle_events_detail.py by hand first (it asserted
 #   cycle None), then
@@ -47,7 +47,7 @@
 #     --test tests/test_cycle_events_wiring.py
 #     --scenario "The iterative runner records the guard selection"
 #     --model openrouter/openai/gpt-6-luna-pro
-#   Pass 5 (#128 pass 2d), after features/broadcaster_listeners.feature
+#   Pass 5, after features/broadcaster_listeners.feature
 #   and features/pod_phase_events.feature R7-R10 are built:
 #   ace tdd --feature features/cycle_events.feature
 #     --impl acezero/agents/tdd_cycle_runner.py
@@ -155,7 +155,7 @@
 #        and ast.comprehension (today it has 2, both in the broadcast). run() differs from
 #        today's only in passing spec=spec to its five _run_phase calls.
 #
-# Pass 3 (#128 pass 2b), acezero/agents/tdd_cycle_runner.py. _run_phase
+# Pass 3, acezero/agents/tdd_cycle_runner.py. _run_phase
 # already has the 4 branch nodes R9 allows, so each rule below goes in a
 # helper that _run_phase or the named method calls; run() is unchanged.
 #   [R10] File paths in event data (test_code and code_diff "path", the
@@ -203,7 +203,7 @@
 #        body into a _run_cycle() wrapped in a save-and-restore, which
 #        emptied R9's checks on run(); reworded, and the wrapper undone
 #        by hand, 2026-11-19.)
-#   [R17] Pass 2c, for #128 pass 5's success-by-area view: the
+#   [R17] Pass 2c, for a success-by-area view: the
 #        CYCLE_COMPLETED audit payload (_emit_cycle_completed) gains
 #        "implementation": _event_path(spec.implementation_file,
 #        self._event_log), "edit_files": [_event_path(p, self._event_log)
@@ -212,7 +212,7 @@
 #        POSIX paths when the event log has a project_root the file is
 #        under, else str(path). Every other key and value of the payload
 #        is unchanged, with or without an event log.
-#   [R18] Pass 2d (#128): inside the phase. When _run_phase has an event
+#   [R18] Pass 2d: inside the phase. When _run_phase has an event
 #        log and a spec:
 #        (a) If the pod has a callable set_event_sink
 #        (features/pod_phase_events.feature R7), right after phase_start
@@ -263,7 +263,7 @@
 #        both of its branches (with and without a cycle router).
 #        __init__'s parameters are unchanged.
 #
-# Structure (#136), pinned by R9: one private helper per rule, for example
+# Structure, pinned by R9: one private helper per rule, for example
 # _emit_event(...) for R6, _phase_paths(spec), _read_texts(paths),
 # _emit_phase_end(...) for R2, and _emit_changes(...) for R3-R5.
 #

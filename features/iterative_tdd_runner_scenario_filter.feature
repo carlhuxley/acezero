@@ -8,7 +8,7 @@
 # .feature on every run (_run_gherkin_driven loops over all of them), and
 # nothing records which scenarios passed. After an incomplete run the only
 # way to finish is to rerun everything -- which re-touched passing code
-# and let a cycle drift out of scope in sample-backend -- or to split the
+# and let a cycle drift out of scope in one project -- or to split the
 # remaining work into a new feature file. This is items 1-3 of the
 # follow-ups in features/scenario_retry_loop.feature, and the prerequisite
 # for keeping one feature file per module: add scenarios to the module's

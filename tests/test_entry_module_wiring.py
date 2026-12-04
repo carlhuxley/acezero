@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Issue #115 glue: the `entry` setting (.ace/config.yaml, `ace project
+"""Glue: the `entry` setting (.ace/config.yaml, `ace project
 --entry`) marks the module run as `python <entry>.py`. ProjectBuilder builds
 it with build_module(..., entry=True) and adds a script run to assembly.
 Hand-written: ace tdd's sandbox cannot reach cmd_project. The script run

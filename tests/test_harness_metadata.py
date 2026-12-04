@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for harness metadata in ExperimentLogger (acezero-8mz)."""
+"""Tests for harness metadata in ExperimentLogger."""
 from pathlib import Path
 
 from acezero.storage.experiment_logger import ExperimentLogger

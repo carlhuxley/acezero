@@ -18,7 +18,7 @@ class LLMQuotaExhaustedError(BaseException):
     help -- every subsequent call fails the same way until the limit resets.
 
     Deliberately a `BaseException`, like `KeyboardInterrupt`, not an
-    `Exception` (#84): the TDD loop is full of best-effort `except Exception`
+    `Exception`: the TDD loop is full of best-effort `except Exception`
     handlers (pods turning any generation error into a failed PhaseResult,
     the planner's per-scenario skip, Reflector/Curator learning that "must
     never fail a build"). Each of those swallowed a quota error and moved on,

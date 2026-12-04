@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Build event log: one JSON line per step of a build, for ace watch (#128).
+"""Build event log: one JSON line per step of a build, for ace watch.
 
 Spec: features/build_events.feature. Standard library only and imports
 nothing from acezero, so it stays standalone. Written as a build runs and

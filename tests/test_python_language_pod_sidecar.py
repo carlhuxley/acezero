@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for PythonLanguagePod wired to PodmanOrchestrator (acezero-jz8).
+"""Tests for PythonLanguagePod wired to PodmanOrchestrator.
 
 All tests exercise the from_worker() construction path only.
 Test and impl are kept as separate files — the worker generates each in isolation

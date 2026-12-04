@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""#95: helpful/harmful counts for the bullets a cycle's GREEN actually used.
+"""Helpful/harmful counts for the bullets a cycle's GREEN actually used.
 
 Only meaningful when retrieval is selective (CGR3): the default worker shows
 GREEN the whole strategies section, so tagging "the bullets used" would move
 every bullet in lockstep -- one success would mark them all proven, nothing
-could be evicted (#92), and new lessons would be dropped again.
+could be evicted, and new lessons would be dropped again.
 """
 from acezero.agents.language_pod import PhaseResult, PodSpec
 from acezero.agents.tdd_cycle_runner import TDDCycleRunner

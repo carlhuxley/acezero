@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for PlaybookManager.get_bullets(section) (acezero-7eo)."""
+"""Tests for PlaybookManager.get_bullets(section)."""
 
 from acezero.playbook.manager import PlaybookManager
 from acezero.storage.schemas import BulletCreate
@@ -139,12 +139,12 @@ class TestGoLanguagePodWithRealPlaybook:
 
 
 # ---------------------------------------------------------------------------
-# #97: scoping to one playbook
+# scoping to one playbook
 # ---------------------------------------------------------------------------
 
 class TestScopedToOnePlaybook:
     """Unscoped reads sweep every playbook on disk -- in this repo that put
-    ~43k tokens from 26 unrelated playbooks into every GREEN prompt (#97)."""
+    ~43k tokens from 26 unrelated playbooks into every GREEN prompt."""
 
     def _two_playbooks(self, tmp_path):
         pm = _manager(tmp_path)

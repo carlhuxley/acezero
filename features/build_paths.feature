@@ -9,8 +9,8 @@
 # and file_paths_for), even when --impl names the module. So
 # `ace tdd --feature features/api_idempotency.feature --impl
 # src/idempotency.py` wrote tests/test_api_idempotency.py, and a hand fix in
-# sample-backend renamed it to tests/test_idempotency.py, the
-# name its spec gives. The implementation file already follows --impl; the
+# the project renamed it to tests/test_idempotency.py, the name its spec
+# gives. The implementation file already follows --impl; the
 # test file should follow the module too, without moving the tests of any
 # feature already built.
 #

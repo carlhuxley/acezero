@@ -1,4 +1,4 @@
-# Issue #128 pass 3: ace watch serves a build's event log to a local page.
+# ace watch serves a build's event log to a local page.
 #   ace tdd --feature features/watch_server.feature
 #     --impl acezero/ui/watch_server.py
 #     --test tests/test_watch_server.py

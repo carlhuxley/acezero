@@ -69,7 +69,7 @@ class PlaybookManager:
     def __init__(self, storage_path: str | None = None) -> None:
         self.token_budget_per_section = settings.token_budget_per_section
         self.enable_redundancy_checking = settings.enable_redundancy_checking
-        # #98: eviction ranks by feedback, which only CGR3 runs record. A run
+        # eviction ranks by feedback, which only CGR3 runs record. A run
         # without CGR3 sets this False so a full section keeps its bullets
         # instead of evicting oldest-first on no evidence.
         self.evict_when_full = True
@@ -88,7 +88,7 @@ class PlaybookManager:
         # File-based persistence
         # Default anchored to the ACE checkout, like the audit DB
         # (default_local_audit_url), not the CWD -- otherwise running `ace`
-        # from another directory silently starts an empty playbook (#88).
+        # from another directory silently starts an empty playbook.
         self.storage_path = Path(storage_path) if storage_path else default_storage_path()
         self.storage_path.mkdir(parents=True, exist_ok=True)
 
@@ -206,7 +206,7 @@ class PlaybookManager:
         if bullet_data.section not in playbook.sections:
             raise ValueError(f"Invalid section: {bullet_data.section}")
 
-        # Universal content-safety backstop (acezero-z51): bullets get
+        # Universal content-safety backstop: bullets get
         # concatenated verbatim into future Generator/Worker prompts, so a
         # clear instruction-hijack/delimiter-spoofing pattern is rejected
         # regardless of caller — no legitimate internal bullet should ever
@@ -312,7 +312,7 @@ class PlaybookManager:
 
         added_bullets: list[Bullet] = []
         # Bullets this call adds are never evicted to make room for a later
-        # delta in the same call (#92).
+        # delta in the same call.
         added_ids: set[str] = set()
 
         for delta in delta_bullets:
@@ -330,12 +330,12 @@ class PlaybookManager:
                     )
                     continue
 
-            # Token budget (#92): a full section evicts its least-valuable
+            # Token budget: a full section evicts its least-valuable
             # bullets instead of silently refusing every new lesson forever.
             if not self._make_room(playbook, delta, protected_ids=added_ids):
                 continue
 
-            # Content safety (acezero-z51): Curator content is LLM-
+            # Content safety: Curator content is LLM-
             # synthesized from Reflector's analysis of a task, which is
             # attacker-influenced if the originating task/spec was
             # adversarial -- this is an untrusted entry point, same as
@@ -443,7 +443,7 @@ class PlaybookManager:
         if feedback == "helpful":
             bullet.helpful_count += 1
             if NEEDS_REVIEW_TAG in bullet.tags:
-                # Flagged content (acezero-z51) can't be promoted by
+                # Flagged content can't be promoted by
                 # ordinary positive feedback -- a human must call
                 # clear_review_flag() first. Still record the helpful count
                 # for visibility; just don't let it raise confidence.
@@ -487,7 +487,7 @@ class PlaybookManager:
         """Human review action: clear a bullet's needs-review flag.
 
         Removes NEEDS_REVIEW_TAG so future "helpful" feedback can promote its
-        confidence_score again (acezero-z51). Does not itself change
+        confidence_score again. Does not itself change
         confidence_score — a human clearing the flag is vouching for the
         content, not instantly promoting it.
 
@@ -575,7 +575,7 @@ class PlaybookManager:
         exist). Without it, every loaded playbook's -- which, with
         data/playbooks holding 148 of them, put ~43k tokens of unrelated
         projects' guidance into every GREEN prompt until WorkerAgent was
-        scoped (#97). Callers that know their playbook should pass it.
+        scoped. Callers that know their playbook should pass it.
 
         Callers that need to correlate retrieval with downstream cycle outcomes
         (e.g. WorkerAgent recording retrieved_bullet_ids for the audit trail)

@@ -64,7 +64,7 @@ def test_syntax_error_raises_syntax_error_not_forbidden(f):
 
 
 # ---------------------------------------------------------------------------
-# Dynamic import bypasses (acezero-dwt)
+# Dynamic import bypasses
 # ---------------------------------------------------------------------------
 
 def test_dunder_import_blocked(f):

@@ -1,7 +1,7 @@
-# Issue #109: the guard baseline costs one sandbox run per candidate test
+# the guard baseline costs one sandbox run per candidate test
 # file whenever the combined run fails, and it is paid again on every build.
 #
-# Measured: the #139 build (.ace/runs/worker_agent.20261120T163111Z.events.jsonl)
+# Measured: one worker_agent build (.ace/runs/worker_agent.20261120T163111Z.events.jsonl)
 # spent 593 s of 1063 s (56%) on the guard baseline: the combined run (17 s)
 # failed, then 54 single-file runs took about 11 s each. Its reruns each paid
 # it again with nothing changed.

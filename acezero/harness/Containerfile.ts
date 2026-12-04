@@ -13,8 +13,7 @@ COPY ts-harness/vitest.config.ts .
 COPY ts-harness/eslint.config.js .
 # npm ci against the committed lockfile (not npm install) -- reproducible
 # build-to-build, and gives Dependabot visibility into the harness's
-# transitive npm tree instead of only the direct devDependencies ranges
-# (acezero#50).
+# transitive npm tree instead of only the direct devDependencies ranges.
 RUN npm ci --ignore-scripts && npm cache clean --force
 
 # Workspace bind-mounted here by the runner

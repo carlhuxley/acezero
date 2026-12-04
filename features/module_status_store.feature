@@ -1,4 +1,4 @@
-# Issue #118, step 2 of splitting acezero/cli/project_builder.py (see
+# Step 2 of splitting acezero/cli/project_builder.py (see
 # the project builder's behaviour spec, rule "Resume and
 # persisted module status"). Build in two passes:
 #   Pass 1, the new module ([R1]-[R4]):
@@ -19,17 +19,17 @@
 #     --scenario "project_builder uses the status store"
 #     --model openrouter/openai/gpt-6-luna-pro
 #   Pass 2 failed 3 runs of 3 (2026-11-15, $0.08): the patcher could not
-#   apply a deletion (#120, fixed an earlier commit). The fourth run (unchanged spec)
+#   apply a deletion (fixed an earlier commit). The fourth run (unchanged spec)
 #   built 1 of 1 ($0.02), but ace tdd's closing `ruff --fix` then removed
 #   the unused MODULE_STATUS_RELPATH from the import after the tests had
 #   passed, which broke the wiring test and tests/test_project_builder.py
-#   (#121). By hand: [R5] now drops the re-export, the wiring test and
+#  . By hand: [R5] now drops the re-export, the wiring test and
 #   test_project_builder.py follow it, the import is one line again, and
 #   the blank lines GREEN left at the end of the file are gone.
 #
 # The record of which modules last built or failed, kept in the target
 # project so `ace project --resume` can tell a module that passed from one
-# that only left files behind (issue #52), moves to its own module.
+# that only left files behind, moves to its own module.
 #
 # Today (checked 2026-11-15 at an earlier commit): acezero/cli/project_builder.py
 # defines MODULE_STATUS_RELPATH = Path(".ace") / "module_status.json" and
@@ -69,7 +69,7 @@
 # called the private ones:
 #   from acezero.cli.module_status_store import load_module_status, save_module_status
 # project_builder no longer has MODULE_STATUS_RELPATH: it does not use it,
-# and ace tdd's closing `ruff --fix` removes an unused re-export (#121).
+# and ace tdd's closing `ruff --fix` removes an unused re-export.
 # tests/test_project_builder.py imports it from module_status_store.
 # Pass 2's first two runs (2026-11-15) failed: one patch replaced the
 # imports and calls but left both private functions at the end of the
@@ -86,7 +86,7 @@
 #      lines that follow them:
 #        # Per-module pass/fail record, persisted in the target project so `--resume`
 #        # can tell a module that actually passed from one that merely left files on
-#        # disk after failing (issue #52). Relative to project_root.
+#        # disk after failing. Relative to project_root.
 #        MODULE_STATUS_RELPATH = Path(".ace") / "module_status.json"
 #   3. In ProjectBuilder.build, the line
 #        module_status = _load_module_status(project_root)

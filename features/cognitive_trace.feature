@@ -160,7 +160,7 @@
 #    and GREEN's prompts (dependency_context). Nothing makes GREEN engage
 #    with it: no trace section names the callers, so a signature change a
 #    listed caller depends on is accepted. REFACTOR, the phase that reshapes
-#    code, never gets the block. And PythonLanguagePod._guard_tests (#86)
+#    code, never gets the block. And PythonLanguagePod._guard_tests
 #    guards only test files that import the target itself, never the
 #    callers' tests: of the test files importing a 1-degree caller, it
 #    leaves out 15 of 16 for acezero/utils/red_guard.py, 9 of 9 for

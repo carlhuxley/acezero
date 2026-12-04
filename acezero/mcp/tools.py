@@ -8,7 +8,6 @@ Defines the tools exposed by the ACE MCP server and implements
 their execution logic.
 """
 
-import importlib.util
 import json
 import logging
 from pathlib import Path
@@ -51,21 +50,6 @@ def _resolve_model_id(llm_client) -> str:
 # tool and one scored in-process by that evaluator are numerically
 # identical. This repo has no other use for this convention -- it exists
 # purely so an external evaluator can use ACE as its task-runner backend.
-# Optional packages this server uses only when they are installed. Without them, the tools that need them are neither listed nor
-# accepted, and build_feature offers no 'models' routing.
-_ROUTER_PACKAGE = "acezero.broker"
-_ENSEMBLE_PACKAGE = "acezero.ensemble"
-
-
-def _installed(module: str) -> bool:
-    """Whether `module` can be imported, without importing it (only its
-    parent packages, which for these are core)."""
-    try:
-        return importlib.util.find_spec(module) is not None
-    except ModuleNotFoundError:
-        return False
-
-
 _EVALUATE_INCORRECT_SCORE = -1.0
 _EVALUATE_CRASH_SCORE = -2.0
 
@@ -167,6 +151,8 @@ class ACETools:
         self._playbook_data = None
         self._embedding_service = None
         self._playbook_embeddings = None  # Cached embeddings for file-mode
+        self._mcp_toolsets = None
+        self._mcp_toolset_handler_names = None
 
         # Audit client for tracking MCP tool usage
         self._audit = LocalAuditClient()
@@ -174,6 +160,14 @@ class ACETools:
         # Load playbook from file if specified
         if playbook_file and playbook_file.exists():
             self._load_playbook_file(playbook_file)
+
+    def _get_mcp_toolsets(self):
+        """Load and cache registered MCP toolsets."""
+        if self._mcp_toolsets is None:
+            from acezero import plugins
+
+            self._mcp_toolsets = list(plugins.mcp_toolsets())
+        return self._mcp_toolsets
 
     def _load_playbook_file(self, path: Path):
         """Load playbook from JSON file."""
@@ -457,78 +451,17 @@ class ACETools:
                         "models": {
                             "type": "array",
                             "items": {"type": "string"},
-                            "description": "Two or more '<provider>/<model>' candidates to route between via the AdaptiveBroker, which picks the best one for this language from audit history (falls back to the first with no history). Overrides 'model'. The chosen model and the broker verdict are returned under 'routing'.",
+                            "description": "Two or more '<provider>/<model>' candidates for the installed model router plugin to choose between (refused when none is installed). Overrides 'model'. The chosen model and the router's verdict are returned under 'routing'.",
                         },
                     },
                     "required": ["project_path"],
                 },
             })
-            if not _installed(_ROUTER_PACKAGE):
+            from acezero import plugins
+
+            if not plugins.load_plugins(plugins.MODEL_ROUTER_GROUP):
                 del tools[-1]["inputSchema"]["properties"]["models"]
-            tools.append({
-                "name": "build_feature_ensemble",
-                "description": (
-                    "Build a Python, TypeScript, or Go feature with 2+ candidate models, "
-                    "score each implementation blind (the evaluator never sees which model "
-                    "wrote which), and commit the winner. Every candidate is generated in "
-                    "its own throwaway sandbox; nothing reaches your project until it wins. "
-                    "Returns per-candidate scores (attribution revealed post-scoring) and "
-                    "a consensus report on how far the models' solutions converged."
-                ),
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "feature": {
-                            "type": "string",
-                            "description": "Gherkin feature description (inline text). Ignored if feature_file is given.",
-                        },
-                        "feature_file": {
-                            "type": "string",
-                            "description": "Path to a .feature file to build from. Takes precedence over 'feature'.",
-                        },
-                        "language": {
-                            "type": "string",
-                            "enum": ["python", "typescript", "go"],
-                            "description": "Target language for every candidate (default: python).",
-                        },
-                        "models": {
-                            "type": "array",
-                            "items": {"type": "string"},
-                            "minItems": 2,
-                            "description": "Two or more '<provider>/<model>' candidates (e.g. 'openrouter/qwen/qwen3-coder:free'). Each produces one candidate implementation.",
-                        },
-                        "name": {
-                            "type": "string",
-                            "description": "Module/feature name for generated files (e.g. 'user_auth' -> user_auth.py / test_user_auth.py). Derived from the feature text if omitted.",
-                        },
-                        "project_path": {"type": "string", "description": "Path to the project root"},
-                        "src_dir": {"type": "string", "description": "Source directory (default: src/)"},
-                        "test_dir": {"type": "string", "description": "Test directory (default: tests/)"},
-                        "max_cycles": {"type": "integer", "description": "Maximum GREEN retry cycles per candidate (default: 5)"},
-                        "team_id": {
-                            "type": "string",
-                            "description": "Team producing this pattern -- stamped onto any Playbook bullets learned from this build.",
-                        },
-                        "cgr3_retrieval": {
-                            "type": "boolean",
-                            "description": "Use CGR3 context-aware retrieval for every candidate instead of dumping every playbook bullet into every prompt. All candidates share the same playbook access either way -- 'blind' means candidates never see each other, not that they're blind to institutional knowledge.",
-                        },
-                        "learn": {
-                            "type": "boolean",
-                            "description": (
-                                "Run the full EnsembleLearner pass after winner selection: each "
-                                "candidate model independently reflects on the build outcome, "
-                                "cross-votes on the resulting bullets, and consensus-approved "
-                                "bullets are written to the shared playbook. Costs real LLM calls "
-                                "(generation + reflection + curation + voting per model). Default: "
-                                "false. A learning failure never fails the build; see the "
-                                "'learning' field in the response."
-                            ),
-                        },
-                    },
-                    "required": ["project_path", "models"],
-                },
-            })
+
             tools.append({
                 "name": "build_project",
                 "description": (
@@ -605,9 +538,49 @@ class ACETools:
                 },
             })
 
-        if not _installed(_ENSEMBLE_PACKAGE):
-            tools = [tool for tool in tools if tool["name"] != "build_feature_ensemble"]
+        self._append_mcp_toolset_definitions(tools)
         return tools
+
+    def _append_mcp_toolset_definitions(self, tools: list[dict]) -> None:
+        """Append non-conflicting registered toolset definitions after core tools.
+
+        Core tools take precedence over toolsets, and earlier toolsets take
+        precedence over later ones.
+        """
+        claimed_names = {tool["name"] for tool in tools}
+        # Core handlers take precedence, even when their definitions are
+        # omitted because TDD is disabled.
+        core_handler_names = set(self._core_handlers())
+        claimed_names.update(core_handler_names)
+
+        self._mcp_toolset_handler_names = []
+        for toolset in self._get_mcp_toolsets():
+            handler_names = set()
+            for tool in toolset.tool_definitions():
+                name = tool["name"]
+                if name in claimed_names:
+                    logger.warning("Skipping duplicate MCP tool definition: %s", name)
+                    continue
+
+                tools.append(tool)
+                claimed_names.add(name)
+                handler_names.add(name)
+
+            self._mcp_toolset_handler_names.append((toolset, handler_names))
+
+    def _core_handlers(self) -> dict[str, Any]:
+        """Return the core tool names and their handlers."""
+        return {
+            "get_guidance": self._handle_get_guidance,
+            "learn": self._handle_learn,
+            "query": self._handle_query,
+            "feedback": self._handle_feedback,
+            "get_playbook_info": self._handle_get_playbook_info,
+            "build_feature": self._handle_build_feature,
+            "build_project": self._handle_build_project,
+            "evaluate_candidate": self._handle_evaluate_candidate,
+            "list_providers": self._handle_list_providers,
+        }
 
     def call_tool(self, name: str, arguments: dict) -> Any:
         """
@@ -623,26 +596,21 @@ class ACETools:
         Raises:
             ValueError: If tool not found
         """
-        handlers = {
-            "get_guidance": self._handle_get_guidance,
-            "learn": self._handle_learn,
-            "query": self._handle_query,
-            "feedback": self._handle_feedback,
-            "get_playbook_info": self._handle_get_playbook_info,
-            "build_feature": self._handle_build_feature,
-            "build_feature_ensemble": self._handle_build_feature_ensemble,
-            "build_project": self._handle_build_project,
-            "evaluate_candidate": self._handle_evaluate_candidate,
-            "list_providers": self._handle_list_providers,
-        }
-        if not _installed(_ENSEMBLE_PACKAGE):
-            del handlers["build_feature_ensemble"]
+        handler = self._core_handlers().get(name)
+        if handler is not None:
+            return handler(arguments)
 
-        handler = handlers.get(name)
-        if handler is None:
-            raise ValueError(f"Unknown tool: {name}")
+        if self._mcp_toolset_handler_names is None:
+            self.get_tool_definitions()
 
-        return handler(arguments)
+        for toolset, allowed_names in self._mcp_toolset_handler_names:
+            if name not in allowed_names:
+                continue
+            tool_handler = toolset.handlers(self).get(name)
+            if tool_handler is not None:
+                return tool_handler(arguments)
+
+        raise ValueError(f"Unknown tool: {name}")
 
     def _handle_get_guidance(self, args: dict) -> dict:
         """Handle get_guidance tool call."""
@@ -732,7 +700,7 @@ class ACETools:
             playbook_id = self.playbook_id or "default_playbook"
             content = args["content"]
 
-            # Content safety (acezero-z51): `learn` is callable by any
+            # Content safety: `learn` is callable by any
             # MCP client, so its content is untrusted the same way external
             # user input is. Screen before persisting.
             screen = screen_bullet_content(content)
@@ -1055,7 +1023,7 @@ class ACETools:
             else:
                 llm_client = self._resolve_llm_client(args)
 
-            # #67: opt-in CGR3 retrieval, mirrors ace tdd's --cgr3-retrieval
+            # opt-in CGR3 retrieval, mirrors ace tdd's --cgr3-retrieval
             # (ProjectConfig.cgr3_retrieval). playbook_manager is wired in
             # either way -- this pipeline never gave any language a
             # playbook_manager at all before this, so every generated bullet
@@ -1106,7 +1074,7 @@ class ACETools:
             # task_type in the payload (see tdd_cycle_runner.py). A second,
             # differently-shaped event under a fake "mcp-client" actor_id
             # used to be emitted here too -- it double-counted every build
-            # in PerformanceAggregator.get_all_agent_metrics() (inflating
+            # in a model router's per-agent metrics (inflating
             # total_tasks 2x) under keys ("total_time_seconds", "language")
             # the aggregator never reads, so it silently contributed
             # nothing but noise and a phantom "agent".
@@ -1132,62 +1100,6 @@ class ACETools:
             logger.exception(f"build_feature failed: {e}")
             return {"success": False, "error": str(e)}
 
-    def _handle_build_feature_ensemble(self, args: dict) -> dict:
-        """Multi-candidate blind build: N models -> N sandboxed candidates ->
-        blind scoring -> winner committed. See EnsembleBuildRunner."""
-        if not self.enable_tdd:
-            return {"error": "TDD tools not enabled"}
-
-        try:
-            from pathlib import Path
-
-            from acezero.agents.gherkin_feature_bridge import GherkinFeatureBridge
-            from acezero.ensemble.build import EnsembleBuildRunner
-
-            models = args.get("models") or []
-            if not isinstance(models, list) or len({str(m) for m in models}) < 2:
-                return {"success": False, "error": "provide 2+ distinct 'models'"}
-
-            language = args.get("language", "python")
-
-            project_path = Path(args["project_path"]).resolve()
-            src_dir = project_path / args.get("src_dir", "src")
-            test_dir = project_path / args.get("test_dir", "tests")
-
-            if args.get("feature_file"):
-                requirement = GherkinFeatureBridge.parse(Path(args["feature_file"])).as_requirement()
-            elif args.get("feature"):
-                requirement = args["feature"]
-            else:
-                return {"success": False, "error": "Provide either 'feature' or 'feature_file'"}
-
-            name = args.get("name") or _slugify(requirement)
-            playbook_id = self.playbook_id or "mcp_tdd_playbook"
-
-            runner = EnsembleBuildRunner(
-                project_path=project_path,
-                language=language,
-                src_dir=src_dir,
-                test_dir=test_dir,
-                playbook_id=playbook_id,
-                audit_client=self._audit,
-                team_id=args.get("team_id"),
-                max_cycles=args.get("max_cycles", 5),
-                cgr3_retrieval=bool(args.get("cgr3_retrieval", False)),
-            )
-            result = runner.run(
-                requirement, [str(m) for m in models], name,
-                learn=bool(args.get("learn", False)),
-            )
-
-            payload = result.to_dict()
-            payload["success"] = result.committed
-            payload["sandboxed"] = True
-            return payload
-
-        except Exception as e:
-            logger.exception(f"build_feature_ensemble failed: {e}")
-            return {"success": False, "error": str(e)}
 
     def _handle_build_project(self, args: dict) -> dict:
         """Decompose a spec into modules and build them in dependency order.
@@ -1255,8 +1167,7 @@ class ACETools:
         fresh PodmanOrchestrator/PodmanRunner per call and always stops it in
         `finally` (single-shot), rather than build_feature's
         long-lived-container-via-PolyglotTDDRunner path.
-        Container reuse/pooling across calls is deliberately deferred -- see
-        acezero#69.
+        Container reuse/pooling across calls is deliberately deferred.
         """
         if not self.enable_tdd:
             return {"error": "TDD tools not enabled"}
@@ -1301,7 +1212,7 @@ class ACETools:
             orchestrator.stop()
 
     def _route_model(self, args: dict, task_type: str, playbook_id: str):
-        """Route this build among args['models'] via the AdaptiveBroker.
+        """Route this build among args['models'] via the model router plugin.
 
         Returns None (caller uses args['model'] / the local Claude session)
         unless 2+ '<provider>/<model>' candidates are given. Emits a
@@ -1311,13 +1222,15 @@ class ACETools:
         if not isinstance(candidates, list) or len(candidates) < 2:
             return None
 
-        if not _installed(_ROUTER_PACKAGE):
+        from acezero import plugins
+
+        router = plugins.model_router()
+        if router is None:
             raise ValueError(
                 f"'models' lists {len(candidates)} models; name one with 'model'"
             )
-        from acezero.broker.model_router import route_model
 
-        decision = route_model(
+        decision = router.route(
             [str(c) for c in candidates],
             task_type=task_type,
             audit_database_url=self._audit.database_url,

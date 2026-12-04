@@ -1,4 +1,4 @@
-# Issue #118 step 5. Build in three passes plus a hand step, so each build
+# Step 5 of splitting acezero/cli/project_builder.py. Build in three passes plus a hand step, so each build
 # keeps its guard tests passing:
 #   Pass 1, the options ([R1]-[R3]):
 #   ace tdd --feature features/project_options.feature
@@ -20,7 +20,7 @@
 #   By hand after pass 2: every ProjectBuilder(...) call in tests/ is
 #   rewritten to ProjectBuilder(ProjectOptions(<its setting keywords>),
 #   <its factory and audit keywords>) (by an ast script); cmd_project in
-#   acezero/cli/main.py (hand-written, as #118 says) and
+#   acezero/cli/main.py (hand-written) and
 #   acezero/mcp/tools.py build a ProjectOptions and pass it.
 #   Also by hand: tests/test_cli_project.py and
 #   tests/test_entry_module_wiring.py read the patched ProjectBuilder's
@@ -30,7 +30,7 @@
 #   keeping the seam check as
 #   test_project_builder_keeps_runner_factory_seam_with_options.
 #   Pass 2 built 3 of 3 (2026-11-17, $0.07; 1 already satisfied). Review:
-#   to spec; its docstring rewrite dropped the #40 reference (restored in
+#   to spec; its docstring rewrite dropped a reference (restored in
 #   pass 3's review).
 #   Pass 3, the old keywords go ([R6]):
 #   ace tdd --feature features/project_options.feature

@@ -6,7 +6,7 @@
 The rendered file is a real pytest module: `import <mod> as _module`, an
 autouse state-reset fixture, and one `def test_*()` per integration test with
 bare module names rewritten to `_module.<name>` so tests act on the live
-module (no stale `import *` copy). See #25.
+module (no stale `import *` copy).
 """
 import ast
 
@@ -112,7 +112,7 @@ def test_dep_module_public_symbols_are_imported():
 
 def test_a_multiline_try_except_step_keeps_its_indentation():
     # the observed Haiku failure: per-line stripping turned a valid try/except
-    # into `try:` directly followed by an unindented statement (#37)
+    # into `try:` directly followed by an unindented statement
     src = render_integration_tests(
         _contract(
             integration_tests=[

@@ -1,4 +1,4 @@
-# Issue #120. Build with:
+# Build with:
 #   ace tdd --feature features/patcher_empty_parts.feature
 #     --impl acezero/utils/patcher.py
 #     --test tests/test_patcher_empty_parts.py
@@ -27,7 +27,7 @@
 # and the next block disappears. apply_patch then fails with "patched
 # module has a syntax error", and a deletion that is the only block gives
 # "no SEARCH/REPLACE blocks found in the response". An empty SEARCH
-# misparses the same way. On #118 step 2 (2026-11-15) GREEN failed 3 runs
+# misparses the same way. On 2026-11-15 GREEN failed 3 runs
 # of 3 because of this.
 #
 # parse_search_replace_blocks drops the final newline of SEARCH and of

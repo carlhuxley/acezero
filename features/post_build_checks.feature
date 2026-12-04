@@ -1,4 +1,4 @@
-# Issue #118 step 6. Build in two passes, so each build keeps its guard
+# Step 6 of splitting acezero/cli/project_builder.py. Build in two passes, so each build keeps its guard
 # tests passing:
 #   Pass 1, the batch path's post-build checks as a list ([R1], [R2]):
 #   ace tdd --feature features/post_build_checks.feature
@@ -10,7 +10,7 @@
 #     --scenario "A check added to the list is run"
 #     --model openrouter/openai/gpt-6-luna-pro
 #   Pass 1 built 4 of 4 (2026-11-17, $0.08; 2 already satisfied). Review,
-#   by hand: the #28 and #115 docstrings were cut to one line and a new
+#   by hand: two docstrings were cut to one line and a new
 #   comment replaced validate_module's; both restored. A test lambda made
 #   a def (ruff E731).
 #   By hand before pass 2: the assembler doubles in
@@ -48,10 +48,10 @@
 # calls `passed, failures = validate_module(contract, module_code,
 # extra_files=dep_modules, known_project_modules=known_project_modules)`,
 # then inline: `failures = [*module_check_failures(module_code,
-# entry=entry), *failures]` (#115, imported at the top as
+# entry=entry), *failures]` (imported at the top as
 # `from acezero.utils.module_checks import module_check_failures`), then
 # `dup = _redeclared_upstream(module_code, _upstream_symbols(dep_modules))`
-# and `if dup: failures = [*dup, *failures]` (#28). So the list is the
+# and `if dup: failures = [*dup, *failures]`. So the list is the
 # redeclared-upstream messages, then module_check_failures' messages, then
 # validate_module's. Each new check has been one more inline block here.
 # _redeclared_upstream(module_code, upstream) and
@@ -63,13 +63,13 @@
 # loop body, per module in plan.build_order: blocked by a failed dependency
 # (BLOCKED outcome, added to `failed`, continue); impl_path = src_dir /
 # f"{name}.py", test_path = test_dir / f"test_{name}.py"; the --resume skip
-# (#52: SKIPPED unless the last recorded status is FAILED, in which case
-# both files are unlinked and it rebuilds); existing_code (#116: read once,
+# (SKIPPED unless the last recorded status is FAILED, in which case
+# both files are unlinked and it rebuilds); existing_code (read once,
 # None when the file is absent or the last build FAILED); one
 # self._build_module(module, built_paths, impl_path, test_path, by_name,
-# existing_code=existing_code); the undeclared-sibling relink (#30:
-# _undeclared_sibling_deps, at most once, replacing by_name[name] with the
-# widened module and rebuilding); the retry once on FAILED (#52); then the
+# existing_code=existing_code); the undeclared-sibling relink
+# (_undeclared_sibling_deps, at most once, replacing by_name[name] with the
+# widened module and rebuilding); the retry once on FAILED; then the
 # outcome is appended, BUILT/FAILED saved with save_module_status, BUILT
 # added to built_paths, FAILED added to `failed` and, with stop_on_failure,
 # the loop stops. After the loop: BLOCKED outcomes for the modules not
@@ -77,7 +77,7 @@
 # where `extra_tests = entry_extra_tests(self._entry, src_dir)` is passed
 # as `**({"extra_tests": extra_tests} if extra_tests else {})` -- only
 # when set, so that assembler doubles taking (test_dir, src_dir) still
-# work (#118's "passed only when set" smell); then
+# work (the "passed only when set" smell); then
 # _persist_dependency_graph when any code, and _emit.
 #
 # acezero/contracts/module_tdd_builder.py:
@@ -89,7 +89,7 @@
 #        calling the two existing functions of this file (not copies);
 #        _module_shape_check returns module_check_failures(module_code,
 #        entry=entry), the function imported from acezero.utils.module_checks
-#        (not a copy). The #28 and #115 comments that explain each check
+#        (not a copy). The comments that explain each check
 #        become their docstrings. A module-level tuple
 #        POST_BUILD_CHECKS = (_redeclared_upstream_check, _module_shape_check)
 #        follows them, in that order.
@@ -112,7 +112,7 @@
 #        module_status: dict[str, str], src_dir: Path, test_dir: Path, *,
 #        resume: bool) -> ModuleOutcome
 #        holds the loop body from impl_path to the retry, moved as it is,
-#        with its #52, #116, #30 and retry comments: it returns
+#        with its comments: it returns
 #        ModuleOutcome(name, ModuleStatus.SKIPPED) for a --resume skip, and
 #        otherwise the outcome after the relink (at most once) and the retry
 #        (at most once), each calling self._build_module as today. The
@@ -126,7 +126,7 @@
 #        FAILED, as `passed, failures = self._assemble(test_dir, src_dir,
 #        extra_tests=entry_extra_tests(self._entry, src_dir))` -- always
 #        passed, {} when there is no entry module -- and sets
-#        result.assembly_passed and result.assembly_failures. The #115
+#        result.assembly_passed and result.assembly_failures. The entry-module
 #        comment keeps its first sentence; the "passed only when set"
 #        sentences go.
 #   [R5] Pass 2. build keeps its signature, setup and results. Its loop

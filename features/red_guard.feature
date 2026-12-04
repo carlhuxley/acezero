@@ -11,7 +11,7 @@
 # empty lists" were recorded as passed with no test. Their RED replies
 # returned the test file with nothing added; the existing tests passed, and
 # TDDCycleRunner counted each cycle "already satisfied". The pod's one check
-# on RED's rewrite (#82, _dropped_test_functions) only catches a dropped
+# on RED's rewrite (_dropped_test_functions) only catches a dropped
 # top-level test function. It misses:
 #   - a reply that adds no test at all (the case above);
 #   - an existing test edited to pass, e.g. its assertion weakened or a

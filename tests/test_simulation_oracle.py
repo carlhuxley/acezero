@@ -49,7 +49,7 @@ _TRACK_TARGET_CONTROLLER = (
 class TestPegInHoleScenario:
     @pytest.fixture
     def oracle(self):
-        return SimulationOracle(PegInHoleScenario(), timeout_s=60)
+        return SimulationOracle(PegInHoleScenario(), timeout_s=60, host_subprocess=True)
 
     def test_null_controller_stalls_without_seating(self, oracle):
         telemetry = oracle.run(oracle.scenario.null_action_source(), oracle.scenario.default_invariants())
@@ -95,7 +95,7 @@ class TestTrajectoryFollowingScenario:
 
     @pytest.fixture
     def oracle(self):
-        return SimulationOracle(TrajectoryFollowingScenario(), timeout_s=60)
+        return SimulationOracle(TrajectoryFollowingScenario(), timeout_s=60, host_subprocess=True)
 
     def test_null_controller_never_converges(self, oracle):
         telemetry = oracle.run(oracle.scenario.null_action_source(), oracle.scenario.default_invariants())
@@ -168,7 +168,7 @@ class TestTactilePegInHoleScenario:
 
     @pytest.fixture
     def oracle(self):
-        return SimulationOracle(TactilePegInHoleScenario(), timeout_s=90)
+        return SimulationOracle(TactilePegInHoleScenario(), timeout_s=90, host_subprocess=True)
 
     def test_null_controller_stalls_without_seating(self, oracle):
         telemetry = oracle.run(oracle.scenario.null_action_source(), oracle.scenario.default_invariants())
@@ -283,7 +283,7 @@ class TestRotatedTactilePegInHoleScenario:
 
     @pytest.fixture
     def oracle(self):
-        return SimulationOracle(RotatedTactilePegInHoleScenario(), timeout_s=90)
+        return SimulationOracle(RotatedTactilePegInHoleScenario(), timeout_s=90, host_subprocess=True)
 
     def test_null_controller_stalls_without_seating(self, oracle):
         telemetry = oracle.run(oracle.scenario.null_action_source(), oracle.scenario.default_invariants())
@@ -331,7 +331,7 @@ class TestRotatedTactilePegInHoleScenario:
         rotated (Y-axis bias) scenarios should produce nearly identical
         final metrics -- real confirmation the two are physically
         equivalent, not that one is secretly easier."""
-        original_oracle = SimulationOracle(TactilePegInHoleScenario(), timeout_s=90)
+        original_oracle = SimulationOracle(TactilePegInHoleScenario(), timeout_s=90, host_subprocess=True)
         original = original_oracle.run(_REACTIVE_CONTROLLER, original_oracle.scenario.default_invariants())
         rotated = oracle.run(_REACTIVE_CONTROLLER, oracle.scenario.default_invariants())
 
@@ -346,7 +346,7 @@ class TestRotatedTactilePegInHoleScenario:
 
 class TestTelemetryTraces:
     def test_metric_traces_are_populated_for_every_reported_metric(self):
-        oracle = SimulationOracle(PegInHoleScenario(), timeout_s=60)
+        oracle = SimulationOracle(PegInHoleScenario(), timeout_s=60, host_subprocess=True)
         telemetry = oracle.run(_ALIGN_AND_INSERT_CONTROLLER, oracle.scenario.default_invariants())
 
         assert set(telemetry.metric_traces) == {"peak_force", "radial_error", "depth"}

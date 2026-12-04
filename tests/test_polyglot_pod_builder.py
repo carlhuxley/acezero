@@ -63,7 +63,7 @@ class TestBuildAllPodKwargs:
 
 
 class TestPlaybookAndRetrievalWiring:
-    """acezero#67: build_pod_kwargs()/PodFactory.create() never wired
+    """build_pod_kwargs()/PodFactory.create() never wired
     playbook_manager or retrieval_service into any language before this."""
 
     def test_python_worker_receives_playbook_manager_and_retrieval_service(self, tmp_path):

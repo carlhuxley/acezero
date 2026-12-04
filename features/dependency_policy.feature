@@ -1,9 +1,9 @@
-# Issue #111. Pass 1 built 6 of 6 for module_architect.py. First runs
+# Pass 1 built 6 of 6 for module_architect.py. First runs
 # (2026-11-14): "The architect prompts name the allowed packages" built;
 # "With no allowed packages the architect prompts are unchanged" and "A
 # reply with no JSON still fails" were already satisfied; the three [R6]
-# scenarios failed on ACE bugs (#113: ambiguous patches, whole-file
-# fallback). Rerun after #113 (2026-11-14): 3 of 3, 2 GREEN attempts,
+# scenarios failed on ACE bugs (ambiguous patches, whole-file
+# fallback). Rerun after the patch-budget fixes (2026-11-14): 3 of 3, 2 GREEN attempts,
 # $0.06. Review: a generated test wrote an integration test's assertion
 # as an assert statement, and GREEN made check_contract_consistency accept
 # that; reverted by hand and the test fixed, since render_integration_tests
@@ -98,7 +98,7 @@
 #   check_contract_consistency rejects any integration test that imports a
 #   module outside this module, an already-built one, or the stdlib.
 #   ModuleTDDBuilder already installs third-party packages the built code
-#   imports into its sandbox (#53), so nothing else blocks them.
+#   imports into its sandbox, so nothing else blocks them.
 # - Real failure: running ACEZero through a coding benchmark, a spec that
 #   reads YAML made ace project hand-roll a YAML parser. It passed ACE's
 #   own tests and failed every benchmark test at startup, because the
@@ -180,7 +180,7 @@
 #        import_allow=config.import_allow and
 #        allowed_packages=config.allowed_packages.
 #
-# Not in scope: installing packages (ModuleTDDBuilder already does, #53;
+# Not in scope: installing packages (ModuleTDDBuilder already does;
 # the iterative pod's sandbox_packages is separate), the simulation pod's
 # filter, and the ace tdd prompts, which have no stdlib-only rule.
 

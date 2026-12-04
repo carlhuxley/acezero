@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""The result types of an `ace project` build (issue #118): module statuses, per-module
+"""The result types of an `ace project` build: module statuses, per-module
 outcomes and the whole build's result. Moved out of project_builder.py unchanged."""
 
 from dataclasses import dataclass, field
@@ -26,10 +26,9 @@ class ModuleOutcome:
     contract_id: str | None = None
     cycles: int = 0
     error: str | None = None
-    learned: int = 0  # delta bullets written by the LEARN pass (#33)
+    learned: int = 0  # delta bullets written by the LEARN pass
     # "batch" (ModuleTDDBuilder, one-shot contract synthesis) or "iterative"
-    # (IterativeTDDRunner, one Gherkin scenario per RED/GREEN/REFACTOR cycle
-    # -- #59). BLOCKED/SKIPPED outcomes never set a builder, so this stays
+    # (IterativeTDDRunner, one Gherkin scenario per RED/GREEN/REFACTOR cycle). BLOCKED/SKIPPED outcomes never set a builder, so this stays
     # "batch" for those regardless of what the plan's ModuleSpec specifies.
     strategy: str = "batch"
 

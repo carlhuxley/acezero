@@ -79,7 +79,7 @@ class TestSimulationPodmanRunnerRealContainer:
         containerized._runner_started = True
         contained_result = containerized.run(_GOOD_CONTROLLER, invariants)
 
-        bare = SimulationOracle(PegInHoleScenario(), timeout_s=60)
+        bare = SimulationOracle(PegInHoleScenario(), timeout_s=60, host_subprocess=True)
         bare_result = bare.run(_GOOD_CONTROLLER, invariants)
 
         assert contained_result.success == bare_result.success is True

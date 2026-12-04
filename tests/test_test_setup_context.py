@@ -390,7 +390,7 @@ def test_each_module_ranks_files_using_only_its_own_imported_names():
 
 
 def test_the_own_test_file_preference_is_per_module():
-    # Review of #114 pass 1 (hand-written): tests/test_b.py is module b's
+    # Hand-written after review: tests/test_b.py is module b's
     # own test file, not a's, so for a the path order decides.
     test_files = {
         "tests/test_b.py": (

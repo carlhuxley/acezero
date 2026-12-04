@@ -169,7 +169,7 @@ def check_contract_consistency(
     class of failure); and `import`/`from ... import ...` statements naming a
     module that isn't this module, an already-built dependency, or the stdlib
     (the `from dag_manifest import add_node` hallucinated-module class of
-    failure, issue #35 — unlike a bare call this can't be fixed by the
+    failure — unlike a bare call this can't be fixed by the
     module-code repair loop, since the bad reference lives in the fixed test
     step). Returns a list of problems; empty means OK.
     """
@@ -237,7 +237,7 @@ def check_contract_consistency(
                     )
 
     # A module must not re-declare a symbol an upstream dependency already
-    # provides -- it should import and call it (issue #28).
+    # provides -- it should import and call it.
     if context:
         own = {f.name for f in contract.functions}
         for f in context.existing_functions:
@@ -431,7 +431,7 @@ Generate a self-contained module contract with integration tests.
 
 
 # Injected when the caller has a formal, hand-authored `.contract.yml` for
-# this module (issue #57 follow-up) -- the one-line `requirement` above is
+# this module -- the one-line `requirement` above is
 # then only a human-readable summary, and this is the ground truth. Kept as
 # a raw YAML passthrough rather than a translated/typed structure: the
 # formal contract carries things a rigid schema would lose (exact equations,
@@ -498,7 +498,7 @@ class ModuleArchitect:
 
     def _lessons_block(self) -> str:
         """A '## PRIOR LESSONS' preamble from this project's playbook, or ''
-        (issue #33). Scoped to `self._playbook_id`."""
+       . Scoped to `self._playbook_id`."""
         if self._playbook_manager is None or not self._playbook_id:
             return ""
         try:
@@ -531,7 +531,7 @@ class ModuleArchitect:
             session_id: Optional session ID for audit tracking
             context: Optional codebase context (existing functions, schema, patterns)
             contract_yaml: Optional raw text of a formal `.contract.yml` for
-                this module (issue #57 follow-up). When given, it is
+                this module. When given, it is
                 injected as the AUTHORITATIVE interface -- exact class/
                 method names, signatures, formulas, and invariants -- so
                 the architect stops re-deriving the module's shape from a
@@ -561,7 +561,7 @@ class ModuleArchitect:
                 prompt = MODULE_ARCHITECT_PROMPT.format(
                     requirement=requirement, contract_block=contract_block,
                 )
-            # Issue #116: a module that already exists is extended, not
+            # a module that already exists is extended, not
             # replaced. Appended after formatting, so braces in the source
             # need no escaping.
             if existing_code:
@@ -671,7 +671,7 @@ class ModuleArchitect:
                 funcs.append(f"  - {f.name}{f.signature}: {f.docstring}")
             sections.append("### Existing Functions (you can call these)\n" + "\n".join(funcs))
 
-        # Shared constants (#56 -- reuse the same value, don't invent a
+        # Shared constants (reuse the same value, don't invent a
         # different literal for the same purpose)
         if context.constants:
             consts = []
@@ -1109,7 +1109,7 @@ def validate_module(
     """Validate a module implementation by running the SAME pytest file
     `ProjectBuilder` delivers (`render_integration_tests`) as one pytest
     process inside the rootless Podman sandbox — so validation and the
-    `tests/test_<name>.py` a developer runs agree (#25).
+    `tests/test_<name>.py` a developer runs agree.
 
     `code` is untrusted implementer output; the container is --network none
     / --cap-drop=all with a read-only /workspace mount.
@@ -1120,16 +1120,16 @@ def validate_module(
         extra_files: already-built upstream module sources ({module_name: code})
             to drop alongside `code` in the sandbox, so `from <dep> import ...`
             resolves during validation instead of forcing the implementer to
-            inline a copy (issue #28).
+            inline a copy.
         known_project_modules: names of every module already built in this
             project, not just this module's *declared* dependencies. Used
-            only to keep #53's third-party-package inference from mistaking
+            only to keep the third-party-package inference from mistaking
             a real but undeclared sibling (e.g. a transitive dependency like
             `api` -> `service` -> `storage`) for a PyPI package to install --
             a real package sharing that name would otherwise get installed
             and silently shadow the local module. Doesn't affect which
             sources are mounted/importable; that's still `extra_files` only,
-            by design (#28/#30).
+            by design.
 
     Returns: (all_passed, list of failure messages)
     """
@@ -1158,7 +1158,7 @@ def validate_module(
 
     owns_orchestrator = orchestrator is None
     if owns_orchestrator:
-        # #53: install whatever third-party packages this module's generated
+        # install whatever third-party packages this module's generated
         # code actually imports (e.g. flask, gradio) into a cached, derived
         # image instead of only ever offering the stdlib-only base image.
         local_names = {contract.name, *(extra_files or {}), *(known_project_modules or ())}

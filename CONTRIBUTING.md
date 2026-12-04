@@ -6,19 +6,13 @@ bug reports, feature ideas, docs and code are all welcome.
 
 ## Code of Conduct
 
-### Our Standards
+ACEZero follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+By taking part you agree to its standards.
 
-- Be respectful and inclusive
-- Welcome newcomers and help them learn
-- Focus on what's best for the project and community
-- Accept constructive criticism gracefully
-- Show empathy towards other community members
-
-### Unacceptable Behavior
-
-- Harassment, trolling, or discriminatory language
-- Publishing others' private information
-- Unprofessional conduct or personal attacks
+To report unacceptable behaviour, contact the maintainer privately, through
+the contact details on the [carlhuxley GitHub profile](https://github.com/carlhuxley).
+Reports are kept confidential, and the maintainer will act on them as the
+Covenant's enforcement guidelines describe.
 
 ## How to Contribute
 
@@ -154,27 +148,19 @@ ruff check acezero/ tests/
 
 **Example:**
 ```python
-def build_feature(
-    gherkin_dir: Path,
-    project_root: Path,
-    source_dir: Path,
-    test_dir: Path
-) -> TDDResult:
-    """Build feature using Gherkin-driven TDD.
+def check_pulse(exit_code: int, stdout: str, token: str) -> VerdictCheck:
+    """Decide whether a sandbox pulse passed.
 
     Args:
-        gherkin_dir: Directory containing .feature files
-        project_root: Root directory of target project
-        source_dir: Directory for generated source code
-        test_dir: Directory for generated tests
+        exit_code: pytest's exit code inside the container
+        stdout: the pulse's output, including the end-of-run report line
+        token: the random value this pulse's report must carry
 
     Returns:
-        TDDResult with build outcomes
-
-    Raises:
-        ValueError: If gherkin_dir does not exist
+        VerdictCheck: passed, the reason when it didn't, and stdout
+        without the report lines
     """
-    # Implementation here
+    ...
 ```
 
 ### Testing Standards

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for WorkerAgent and PythonLanguagePod (acezero-eyd)."""
+"""Tests for WorkerAgent and PythonLanguagePod."""
 from dataclasses import replace
 from unittest.mock import MagicMock
 
@@ -93,7 +93,7 @@ class TestGenerateTest:
         assert "flat" in prompt.lower()
 
     def test_prompt_includes_dependency_context_when_set(self, tmp_path):
-        # #76: the iterative path previously gave the model no
+        # the iterative path previously gave the model no
         # dependency-API information at all, not even top-level import
         # names -- ProjectBuilder now renders this once per module and
         # threads it through PodSpec.
@@ -138,7 +138,7 @@ class TestGenerateImplementation:
         assert "inventory_check" in _captured_prompt(w)
 
     def test_prompt_includes_dependency_context_when_set(self, tmp_path):
-        # #76: the original #73 failure (hallucinating a method as a free
+        # the original failure (hallucinating a method as a free
         # function) was in generated implementation code, not a test --
         # this must reach generate_implementation's prompt, not just RED's.
         w = WorkerAgent(_llm())
@@ -176,7 +176,7 @@ class TestGenerateImplementation:
         assert w.last_retrieved_bullet_ids == []
 
     def test_retrieval_service_present_uses_its_apply_list_not_the_full_playbook(self, tmp_path):
-        # acezero#66: a configured retrieval_service (CGR3) takes
+        # a configured retrieval_service (CGR3) takes
         # priority over the unconditional get_bullets_with_ids() dump, even
         # when a playbook_manager is ALSO set.
         from acezero.retrieval.schemas import KnowledgeResponse, RankedBullet
@@ -214,7 +214,7 @@ class TestGenerateImplementation:
         assert args[0] == "Process an order"
 
     def test_retrieval_service_receives_a_populated_retrieval_context(self, tmp_path):
-        # acezero#66 gap 2: context=None meant CGR3's team/tech_stack/
+        # context=None meant CGR3's team/tech_stack/
         # project scoring dimensions (acezero/retrieval/context_scorer.py) never
         # had anything real to score against.
         from acezero.retrieval.schemas import KnowledgeResponse, RetrievalContext
@@ -274,7 +274,7 @@ class TestGenerateImplementation:
         w.generate_implementation(_spec(tmp_path))
 
         # Guidance is still given, but the dump isn't a CGR3 selection, so its
-        # ids aren't recorded for per-bullet feedback (#95).
+        # ids aren't recorded for per-bullet feedback.
         assert w.last_retrieved_bullet_ids == []
         assert "fallback bullet" in _captured_prompt(w)
 
@@ -373,7 +373,7 @@ class TestGenerateRefactor:
 
 
 # ---------------------------------------------------------------------------
-# WorkerAgent — generate_patch (#53 diff-based-editing follow-up)
+# WorkerAgent — generate_patch (diff-based editing)
 # ---------------------------------------------------------------------------
 
 _SR_BLOCK = "<<<<<<< SEARCH\nreturn 1\n=======\nreturn 2\n>>>>>>> REPLACE"
@@ -445,7 +445,7 @@ class TestGeneratePatch:
 
 
 # ---------------------------------------------------------------------------
-# WorkerAgent — generate_multi_file_patch (acezero#64)
+# WorkerAgent — generate_multi_file_patch
 # ---------------------------------------------------------------------------
 
 _MULTI_FILE_SR_BLOCK = (
@@ -606,7 +606,7 @@ class TestPythonLanguagePodFromWorker:
 
 
 # ---------------------------------------------------------------------------
-# #97: prompts read only the run's own playbook
+# prompts read only the run's own playbook
 # ---------------------------------------------------------------------------
 
 class TestPlaybookScoping:

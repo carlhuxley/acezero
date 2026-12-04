@@ -24,16 +24,16 @@ from acezero.utils.curated_rules import curated_guidance, is_curated, merge_guid
 
 logger = logging.getLogger(__name__)
 
-# Probation band (#96): PlaybookManager.apply_delta writes every Curator
-# bullet at this confidence (acezero-z51), below the default 0.5
+# Probation band: PlaybookManager.apply_delta writes every Curator
+# bullet at this confidence, below the default 0.5
 # retrieval filter. Confidence only rises through feedback on bullets CGR3
-# actually served (#95), so without a probation band no learned bullet could
+# actually served, so without a probation band no learned bullet could
 # ever be served, marked or promoted. GREEN guidance serves at most
 # MAX_PROBATIONARY of them, on their own budget, so unproven bullets never
 # displace trusted ones; one that decays below the floor drops out.
 PROBATION_FLOOR = 0.3
 MAX_PROBATIONARY = 2
-# GREEN guidance size (#100). While few bullets have graduated, probation
+# GREEN guidance size. While few bullets have graduated, probation
 # fills the slots trusted bullets leave empty, up to this many in all, so a
 # cold-start playbook still gets real guidance and the feedback that
 # promotes it. As trusted bullets fill the slots, probation shrinks back to

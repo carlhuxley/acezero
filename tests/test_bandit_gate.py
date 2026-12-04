@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for Bandit gate in PodmanOrchestrator (acezero-c5d)."""
+"""Tests for Bandit gate in PodmanOrchestrator."""
 import subprocess
 import sys
 import tempfile

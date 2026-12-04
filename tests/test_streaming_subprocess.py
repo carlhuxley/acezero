@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for acezero/agents/podman_runner.py's _run_streaming() helper (issue
-#77): a Popen-based subprocess.run(capture_output=True, text=True)
+"""Tests for acezero/agents/podman_runner.py's _run_streaming() helper: a Popen-based subprocess.run(capture_output=True, text=True)
 equivalent that additionally broadcasts one ExecutionStreamEvent("chunk")
 per line of stdout/stderr as it's produced.
 

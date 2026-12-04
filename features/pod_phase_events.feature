@@ -1,4 +1,4 @@
-# Issue #128 pass 2c: PythonLanguagePod exposes what ace watch needs from
+# PythonLanguagePod exposes what ace watch needs from
 # a phase, so the cycle runner can log it (features/cycle_events.feature).
 #   ace tdd --feature features/pod_phase_events.feature
 #     --impl acezero/agents/python_language_pod.py
@@ -6,7 +6,7 @@
 #     --model openrouter/openai/gpt-6-luna-pro
 # Built 2026-11-19: 7 of 7 after one rerun.
 #
-# Pass 2d (#128): R4 gains found_by, R6's limits are re-measured, and R7-R10
+# Pass 2d: R4 gains found_by, R6's limits are re-measured, and R7-R10
 # add the event sink, sandbox runs with their purpose, and the attempt's
 # gates. Build after features/sandbox_describe.feature and
 # features/worker_agent.feature R5. Delete the two R4 tests
@@ -89,7 +89,7 @@
 #   [R5] Unchanged: the pulses sent (their number, order and files), what
 #        is written to disk, the PhaseResults returned, the guards chosen
 #        and pre_build_check's report text are as today.
-#   [R6] Size and docs (#136): the new code goes in private helpers;
+#   [R6] Size and docs: the new code goes in private helpers;
 #        _guard_tests and _baseline_passing keep the first sentence of
 #        their docstrings ("Other test files that import the target module
 #        or an --edit file" and "The candidates that pass against the
@@ -189,7 +189,8 @@
 #        rejection, the multi-file checks before generation, and every exit
 #        of run_refactor. The functions' comments stay: run_red still
 #        contains "features/red_append.feature" and
-#        "features/red_guard.feature", and _run_green_impl "issue #17" and
+#        "features/red_guard.feature", and _run_green_impl "losing previously-passing
+#        behaviour" and
 #        "features/green_no_whole_file.feature". With this, no function in
 #        R6's list exceeds R6's limits, _run_green_impl is at most 135 lines
 #        and _run_multi_file_green at most 128 (counted as R6 counts), which
@@ -314,7 +315,7 @@ Feature: The Python pod exposes each attempt's code and its guard selection
     When tests/test_add.py holds "def test_old():\n    assert True\n", generate_test returns "def test_old():\n    assert False\n" (it edits test_old and adds no test) and pod.run_red(spec) is called
     Then its error == "RED_INVALID: changed existing tests: test_old; no new test -- keep every existing test unchanged and append exactly one new test", pod._record_usage was called once more, and pod.last_gates[-1] == {"gate": "red guard", "passed": False, "detail": that error}
     And acezero/agents/python_language_pod.py parsed with ast has _run_green_impl at most 135 lines and _run_multi_file_green at most 128
-    And the source of run_red contains "features/red_append.feature" and "features/red_guard.feature", and that of _run_green_impl contains "issue #17" and "features/green_no_whole_file.feature"
+    And the source of run_red contains "features/red_append.feature" and "features/red_guard.feature", and that of _run_green_impl contains "losing previously-passing behaviour" and "features/green_no_whole_file.feature"
 
   @rule-R9 @rule-R10
   Scenario: A GREEN attempt lists its gates in order

@@ -1,4 +1,4 @@
-# Issue #113, part 3. Built 10 of 10 (2026-11-14, two runs, $0.23 in all;
+# Part 3. Built 10 of 10 (2026-11-14, two runs, $0.23 in all;
 # the first run's tests parsed patch text, so the spec now says how tests
 # build blocks). This spec's first commit also updated
 # tests/test_patcher_ambiguous_locations.py::
@@ -79,7 +79,7 @@
 # Not in scope: the patch prompts in acezero/agents/worker_agent.py,
 # combining '### ALL' with '### IN', and fuzzy matching for '### ALL'.
 #
-# Part 2 (spec 2026-11-21, #128 pass 2d): '### ALL' inside a scope.
+# Part 2 (spec 2026-11-21): '### ALL' inside a scope.
 # Real failure: the pod_phase_events R11 build (.ace/runs/
 # pod_phase_events.20261121T110655Z.events.jsonl) had to change two
 # identical "except Exception as exc: / self._record_usage(...) / return

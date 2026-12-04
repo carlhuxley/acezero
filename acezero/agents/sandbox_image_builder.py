@@ -3,7 +3,7 @@
 
 """Build (and cache) a Podman image layering third-party packages on top of
 the fixed harness base image, so module validation/assembly runs can import
-what a module's generated code actually needs (#53) -- acezero/harness/
+what a module's generated code actually needs -- acezero/harness/
 Containerfile only ever installs pytest/bandit/pytest-timeout/pydantic, and
 nothing in the sandbox previously had a way to add to that.
 
