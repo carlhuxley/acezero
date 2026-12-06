@@ -14,7 +14,9 @@
 # Prerequisite, by hand before the build:
 #   acezero/harness/Containerfile.rust (rust:1.99-alpine, musl-dev, clippy,
 #   rustfmt, user ace, CARGO_TARGET_DIR=/tmp/target, CARGO_HOME=/tmp/cargo-home,
-#   CARGO_NET_OFFLINE=true), and harness_images.IMAGES["rust"] with tag
+#   CARGO_NET_OFFLINE=true), and IMAGES["rust"] in
+#   acezero/agents/harness_images.py (import it as
+#   `from acezero.agents import harness_images`) with tag
 #   "localhost/ace-rust-harness:latest", so `ace setup --rust` builds it.
 #
 # Checked by hand (2026-12-06) in that image, under PodmanRunner.start()'s
@@ -42,24 +44,30 @@
 #     file and nothing else.
 #
 # Module acezero/agents/rust_runner.py imports exactly:
-#   import json, re, shutil, subprocess
+#   import json, re
+#   from pathlib import Path
 #   from acezero.agents.podman_orchestrator import PulseResult
 #   from acezero.agents.podman_runner import PodmanRunner, _run_streaming
-# and uses subprocess.run and _run_streaming through those names, so tests
-# patch acezero.agents.rust_runner._run_streaming and
-# acezero.agents.rust_runner.subprocess.run.
+# (the sandbox's ImportFilter lets generated code use subprocess or shutil
+# only when the file already imports them). It never imports subprocess:
+# every command, rustfmt
+# included, runs through _run_streaming, the one name tests patch
+# (monkeypatch.setattr(acezero.agents.rust_runner, "_run_streaming", fake)).
+# Tests never import subprocess, shutil or os, and never touch
+# rust_runner.subprocess (amended 2026-12-06: the first build's RED was
+# stopped by the ImportFilter on every send_pulse scenario). They inspect
+# the workspace with pathlib.
 #
-# Test doubles. No test starts a container except the R11 ones. A unit
+# Test doubles. No test starts a container. A unit
 # test makes runner = RustRunner(container_name="rr"), sets
 # runner._host_ws = tmp_path / "ws" (created first) and never calls start().
 # It replaces _run_streaming with a fake fake_stream(cmd, *, timeout=None,
 # text=True) that records (cmd, timeout) and returns
-# subprocess.CompletedProcess(cmd, returncode, stdout, stderr): the test
-# result when "test" is in cmd, the clippy result when "clippy" is in cmd.
-# It replaces subprocess.run with fake_run(cmd, capture_output=False,
-# text=False, timeout=None) that records cmd and returns
-# CompletedProcess(cmd, 0, "FMT:" + cmd[-1] + "\n", ""). Clippy output is
-# built with
+# types.SimpleNamespace(returncode=..., stdout=..., stderr=...): the test
+# result when "test" is in cmd, the clippy result when "clippy" is in cmd,
+# and for "rustfmt" in cmd, unless the scenario says otherwise,
+# SimpleNamespace(returncode=0, stdout="FMT:" + cmd[-1] + "\n", stderr="").
+# Clippy output is built with
 #   def diag(code, level, file="widget.rs", line=1, col=1, text="t"):
 #       return json.dumps({"reason": "compiler-message", "message": {
 #           "code": None if code is None else {"code": code, "explanation": None},
@@ -125,10 +133,9 @@
 #            "--lib", "--tests", "--message-format=json", "--",
 #            "-F", "unsafe_code"])
 #        and, for each name in files ending in ".rs", in files' order,
-#          subprocess.run(["podman", "exec", "--workdir", "/workspace",
+#          _run_streaming(["podman", "exec", "--workdir", "/workspace",
 #            <container name>, "rustfmt", "--edition", "2021", "--emit",
-#            "stdout", "-q", name], capture_output=True, text=True,
-#            timeout=<the same>)
+#            "stdout", "-q", name])
 #        keeping its stdout as formatted_files[name] when the return code
 #        is 0 and stdout is not empty.
 #   [R8] The pulse passes (exit_code 0) only when cargo test returned 0 and
@@ -149,17 +156,15 @@
 #   [R10] Unchanged: PodmanRunner and GoRunner, and the languages the pod
 #        builder supports: polyglot_pod_builder._SUPPORTED_LANGUAGES is
 #        still ("python", "typescript", "go"). Wiring Rust in is slice 2.
-#   [R11] In the real image (tests skip unless podman is on PATH and
-#        `podman image exists localhost/ace-rust-harness:latest` returns 0;
-#        one runner, started once for the module's R11 tests, stopped after):
-#        the default workspace passes, with bandit_high 0 and
-#        formatted_files["widget.rs"] equal to
-#        "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n";
-#        a failing assertion fails the pulse; an unsafe block fails it with
-#        bandit_high >= 1; `pub fn n(v: &Vec<i32>) -> usize { v.len() }`
-#        fails it with "clippy::ptr_arg" in stdout; the same function under
-#        #[allow(clippy::ptr_arg)] fails it with
-#        "lint suppression not allowed" in stdout.
+#
+# Checked by hand, not built (a build's sandbox has no podman):
+# tests/test_rust_runner_podman.py runs RustRunner in the real image
+# (skipped unless podman and localhost/ace-rust-harness:latest exist): the
+# default workspace passes with bandit_high 0 and formatted_files
+# ["widget.rs"] == "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n";
+# a failing assertion, an unsafe block (bandit_high >= 1), `&Vec<i32>`
+# ("clippy::ptr_arg" in stdout) and the same under
+# #[allow(clippy::ptr_arg)] ("lint suppression not allowed") each fail it.
 
 Feature: Rust sandbox runner
   As ACE building Rust code
@@ -170,7 +175,7 @@ Feature: Rust sandbox runner
   Scenario: The runner uses the Rust image with Go's resources
     When RustRunner(container_name="rr") is created
     Then it is an instance of PodmanRunner
-    And RUST_IMAGE equals harness_images.IMAGES["rust"].tag and "localhost/ace-rust-harness:latest"
+    And RUST_IMAGE equals acezero.agents.harness_images.IMAGES["rust"].tag and "localhost/ace-rust-harness:latest"
     And its describe() has "runner" "RustRunner", "image" "localhost/ace-rust-harness:latest", "container" "rr", "cpus" "2", "memory" "1g" and "test_timeout" 10
 
   @rule-R1
@@ -281,22 +286,26 @@ Feature: Rust sandbox runner
     When runner.send_pulse(the default workspace) is called
     Then runner._host_ws holds exactly Cargo.toml, Cargo.lock, widget.rs and widget_test.rs
     And Cargo.toml equals cargo_manifest(["widget.rs", "widget_test.rs"]) and Cargo.lock equals CARGO_LOCK
-    And fake_stream was called twice, first with ["podman", "exec", "--workdir", "/workspace", "rr", "cargo", "test", "--offline", "--locked"], then with ["podman", "exec", "--workdir", "/workspace", "rr", "cargo", "clippy", "--offline", "--locked", "--lib", "--tests", "--message-format=json", "--", "-F", "unsafe_code"], both with timeout 60
-    And fake_run was called with ["podman", "exec", "--workdir", "/workspace", "rr", "rustfmt", "--edition", "2021", "--emit", "stdout", "-q", "widget.rs"], then the same ending in "widget_test.rs"
+    And fake_stream was called four times, each with timeout 60, with in order:
+      | cmd                                                                                                                                                  |
+      | ["podman", "exec", "--workdir", "/workspace", "rr", "cargo", "test", "--offline", "--locked"]                                                         |
+      | ["podman", "exec", "--workdir", "/workspace", "rr", "cargo", "clippy", "--offline", "--locked", "--lib", "--tests", "--message-format=json", "--", "-F", "unsafe_code"] |
+      | ["podman", "exec", "--workdir", "/workspace", "rr", "rustfmt", "--edition", "2021", "--emit", "stdout", "-q", "widget.rs"]                            |
+      | ["podman", "exec", "--workdir", "/workspace", "rr", "rustfmt", "--edition", "2021", "--emit", "stdout", "-q", "widget_test.rs"]                       |
     And the result's formatted_files is {"widget.rs": "FMT:widget.rs\n", "widget_test.rs": "FMT:widget_test.rs\n"}
 
   @rule-R7
   Scenario: The timeout grows with test_timeout
     Given runner = RustRunner(container_name="rr", test_timeout=20) with the same fakes, test (0, "", "") and clippy (0, "", "")
     When runner.send_pulse(the default workspace) is called
-    Then both fake_stream calls had timeout 120
+    Then every fake_stream call had timeout 120
 
   @rule-R7
   Scenario: Only .rs files are formatted and an empty or failed format is dropped
-    Given fake_run returns CompletedProcess(cmd, 0, "", "") for "widget.rs" and CompletedProcess(cmd, 1, "x", "err") for "widget_test.rs"
+    Given fake_stream returns SimpleNamespace(returncode=0, stdout="", stderr="") for rustfmt on "widget.rs" and SimpleNamespace(returncode=1, stdout="x", stderr="err") for rustfmt on "widget_test.rs"
     And the fake test result is (0, "", "") and the fake clippy result is (0, "", "")
     When runner.send_pulse({"widget.rs": "...", "widget_test.rs": "...", "README.md": "# r\n"}) is called
-    Then fake_run was not called for "README.md"
+    Then no fake_stream call ends in "README.md"
     And the result's formatted_files is None
 
   @rule-R7
@@ -304,7 +313,7 @@ Feature: Rust sandbox runner
     Given runner._host_ws holds a file "keep.rs"
     When runner.send_pulse({"a.rs": "", "b.rs": ""}) is called
     Then the result's exit_code is 1 and its stdout is "Rust workspace has several source files and no lib.rs: ['a.rs', 'b.rs']" and its stderr is ""
-    And fake_stream and fake_run were never called
+    And fake_stream was never called
     And runner._host_ws still holds exactly "keep.rs"
 
   @rule-R8 @rule-R9
@@ -368,18 +377,3 @@ Feature: Rust sandbox runner
     Then polyglot_pod_builder._SUPPORTED_LANGUAGES == ("python", "typescript", "go")
     And GoRunner().describe()["image"] is "localhost/ace-go-harness:latest" and PodmanRunner().describe()["image"] is "localhost/ace-harness:latest"
     And acezero.agents.rust_runner.PodmanRunner is acezero.agents.podman_runner.PodmanRunner and acezero.agents.rust_runner._run_streaming is acezero.agents.podman_runner._run_streaming
-
-  @rule-R11
-  Scenario: In the real image a clean crate passes and is formatted
-    Given a started RustRunner (skipped unless podman and the Rust image are available)
-    When send_pulse(the default workspace) is called
-    Then the result's exit_code is 0 and bandit_high is 0
-    And formatted_files["widget.rs"] == "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n"
-
-  @rule-R11
-  Scenario: In the real image a failing test, unsafe code, a clippy lint and a suppression each fail the pulse
-    Given a started RustRunner (skipped unless podman and the Rust image are available)
-    Then send_pulse with the default widget.rs and widget_test.rs "use pulse::add;\n#[test]\nfn adds() { assert_eq!(add(2, 2), 5); }\n" gives exit_code 1
-    And send_pulse with widget.rs "pub fn d(p: *const i32) -> i32 { unsafe { *p } }\n" and widget_test.rs "#[test]\nfn t() {}\n" gives exit_code 1 and bandit_high >= 1
-    And send_pulse with widget.rs "pub fn n(v: &Vec<i32>) -> usize { v.len() }\n" and widget_test.rs "#[test]\nfn t() {}\n" gives exit_code 1 and "clippy::ptr_arg" in stdout
-    And send_pulse with widget.rs "#[allow(clippy::ptr_arg)]\npub fn n(v: &Vec<i32>) -> usize { v.len() }\n" and widget_test.rs "#[test]\nfn t() {}\n" gives exit_code 1 and "lint suppression not allowed" in stdout
