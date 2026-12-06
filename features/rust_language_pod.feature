@@ -27,22 +27,30 @@
 # (the user's choice: a shared base comes later, after real runs), except
 # that multi-file GREEN is not supported yet.
 #
-# Module acezero/agents/rust_language_pod.py imports exactly:
-#   import logging, re
+# Module acezero/agents/rust_language_pod.py imports only these at top level
+# (R13 checks it uses the shared helpers, not copies):
+#   import re
 #   from pathlib import Path
 #   from acezero.agents.go_language_pod import commit_to_disk
 #   from acezero.agents.language_pod import PhaseResult, PodSpec, TokenUsage
-#   from acezero.agents.podman_orchestrator import PodmanOrchestrator, SecurityBreachError
+#   from acezero.agents.podman_orchestrator import SecurityBreachError
 #   from acezero.agents.rust_runner import lint_suppressions
 #   from acezero.agents.usage_meter import UsageMeter
+# and, inside the bullets method as GoLanguagePod does,
+#   from acezero.retrieval.schemas import RetrievalContext
 # It writes files only through commit_to_disk (Go's atomic write) and never
-# imports os, subprocess, sys or shutil.
+# imports os, subprocess, sys or shutil. Like GoLanguagePod it does not
+# subclass LanguagePod; it satisfies the runtime-checkable protocol.
 #
 # Test doubles (tests never import from another test module, and never
 # import subprocess, shutil, os or sys):
 #   llm = MagicMock(); llm.generate.return_value = {"content": <reply>,
-#     "tokens_used": 100, "latency_ms": 40, "model": "m"}; prompts are read
-#     from llm.generate.call_args_list.
+#     "tokens_used": 100, "latency_ms": 40, "model": "m"}; then
+#     generate = llm.generate is kept BEFORE the pod is built, because the
+#     pod's UsageMeter replaces llm.generate with its counting wrapper (as
+#     tests/test_go_language_pod.py does with original_generate). Prompts are
+#     read from generate.call_args_list, and side effects (exceptions) are
+#     set on generate.
 #   orchestrator = MagicMock(); orchestrator.pulse.return_value =
 #     PhaseResult(passed=..., output=..., error=...); the files a pulse got
 #     are orchestrator.pulse.call_args.args[0].
@@ -72,8 +80,8 @@
 #   [R1] RustLanguagePod(llm_client, project_root, orchestrator,
 #        playbook_manager=None, retrieval_service=None, team_id=None,
 #        project_id=None) is a LanguagePod (isinstance with the
-#        runtime-checkable protocol). It wraps llm_client with a UsageMeter
-#        as GoLanguagePod does, and token_usage() returns the meter's log:
+#        runtime-checkable protocol). Its __init__ wraps llm_client with a
+#        UsageMeter as GoLanguagePod does, and token_usage() returns the meter's log:
 #        one TokenUsage per recorded cycle, recorded once per phase call on
 #        every path (success, failure, exception, rejection).
 #   [R2] extract_rust_code(content) -> str returns the body of the first
@@ -90,7 +98,8 @@
 #        #[allow]/#[expect] attributes.", and, when spec.error_output is not
 #        empty, "Your previous test was rejected: " + spec.error_output.
 #        It pulses {test name: test code, implementation name:
-#        implementation text}, where the implementation text is the
+#        implementation text}, where a file's name is its Path.name (as
+#        GoLanguagePod names pulse files), and where the implementation text is the
 #        implementation file's content, or "" when the file does not exist
 #        (an empty crate root, so cargo can build the crate and the test
 #        fails on the missing items rather than on a missing source file).
@@ -165,11 +174,28 @@
 #        PodFactory.create for "go"; build_pod_kwargs for "go"; and an
 #        unknown language is still refused by each ("ruby": ValueError from
 #        _pod_file_paths, build_pod_kwargs and PodFactory.create).
+#   [R13] Module shape. rust_language_pod.lint_suppressions is
+#        acezero.agents.rust_runner.lint_suppressions (the same object, not
+#        a copy). The module's top-level function and class definitions
+#        (ast.FunctionDef / ast.ClassDef in its source) are exactly
+#        extract_rust_code and RustLanguagePod. Every file the pod writes
+#        goes through the module-level name commit_to_disk(code, path),
+#        imported from acezero.agents.go_language_pod.
 
 Feature: Rust language pod
   As ACE building Rust code
   I want a Rust pod wired in wherever the Go pod is
   So that build_feature can build a Rust crate through RED, GREEN and REFACTOR in the Rust sandbox
+
+  @rule-R13
+  Scenario: The pod reuses the runner's suppression scan and Go's atomic write
+    Given llm replies "```rust\nuse pulse::add;\n#[test]\nfn t() { assert_eq!(add(1, 2), 3); }\n```" and the orchestrator pulse returns PhaseResult(passed=False, output="FAIL", error=None)
+    And "acezero.agents.rust_language_pod.commit_to_disk" is patched with a MagicMock
+    When pod.run_red(spec) is called
+    Then rust_language_pod.lint_suppressions is acezero.agents.rust_runner.lint_suppressions
+    And the module's top-level ast.FunctionDef and ast.ClassDef names are exactly {"extract_rust_code", "RustLanguagePod"}
+    And the patched commit_to_disk was called once with ("use pulse::add;\n#[test]\nfn t() { assert_eq!(add(1, 2), 3); }", tmp_path / "add_test.rs")
+    And after RustLanguagePod(...) is built, llm.generate is no longer the kept generate double
 
   @rule-R1
   Scenario: The pod is a LanguagePod and meters every phase
@@ -239,7 +265,7 @@ Feature: Rust language pod
 
   @rule-R5
   Scenario: An LLM error in RED or GREEN fails the phase without a pulse
-    Given llm.generate raises RuntimeError("LLM unavailable")
+    Given the kept generate double raises RuntimeError("LLM unavailable")
     When pod.run_red(spec) and pod.run_green(spec) are called
     Then both results are PhaseResult(passed=False, output="", error="LLM unavailable")
     And the orchestrator was never pulsed
@@ -257,7 +283,7 @@ Feature: Rust language pod
   Scenario: Multi-file GREEN is refused for now
     When pod.run_green(spec with extra_target_files=[tmp_path / "a.rs", tmp_path / "b.rs"]) is called
     Then the result is PhaseResult(passed=False, output="", error="MULTI_FILE_GREEN_UNSUPPORTED: Rust GREEN edits one file (the crate root); extra target files: a.rs, b.rs")
-    And llm.generate was never called and the orchestrator was never pulsed
+    And the kept generate double was never called and the orchestrator was never pulsed
 
   @rule-R7
   Scenario: GREEN pulses the test with the new code and commits it when it passes
@@ -331,7 +357,7 @@ Feature: Rust language pod
     Then the pulse got {"add_test.rs": "#[test]\nfn t() {}\n", "add.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n"}
     And tmp_path / "add.rs" holds "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n"
     And tmp_path / "add_test.rs" still holds "#[test]\nfn t() {}\n"
-    And llm.generate was never called
+    And the kept generate double was never called
 
   @rule-R9
   Scenario: A failed REFACTOR pulse leaves the implementation alone
