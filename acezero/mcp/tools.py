@@ -410,7 +410,7 @@ class ACETools:
                         },
                         "feature_file": {
                             "type": "string",
-                            "description": "Path to a .feature file to build from. Takes precedence over 'feature'.",
+                            "description": "Path to a .feature file to build from. The pod gets the file's full text, steps included. Takes precedence over 'feature'.",
                         },
                         "language": {
                             "type": "string",
@@ -420,7 +420,7 @@ class ACETools:
                         },
                         "name": {
                             "type": "string",
-                            "description": "Module/feature name used for generated file names (e.g. 'user_auth' -> user_auth.py / test_user_auth.py). Derived from the feature text if omitted.",
+                            "description": "Module/feature name used for generated file names (e.g. 'user_auth' -> user_auth.py / test_user_auth.py). Defaults to the .feature file's name, or is derived from the feature text.",
                         },
                         "project_path": {
                             "type": "string",
@@ -1005,15 +1005,22 @@ class ACETools:
             src_dir.mkdir(parents=True, exist_ok=True)
             test_dir.mkdir(parents=True, exist_ok=True)
 
-            if args.get("feature_file"):
-                spec = GherkinFeatureBridge.parse(Path(args["feature_file"]))
-                requirement = spec.as_requirement()
+            feature_file = args.get("feature_file")
+            if feature_file:
+                feature_path = Path(feature_file)
+                GherkinFeatureBridge.parse(feature_path)
+                requirement = feature_path.read_text(encoding="utf-8")
             elif args.get("feature"):
                 requirement = args["feature"]
             else:
                 return {"success": False, "error": "Provide either 'feature' or 'feature_file'"}
 
-            name = args.get("name") or _slugify(requirement)
+            name = args.get("name")
+            if not name:
+                if feature_file:
+                    name = feature_path.stem
+                else:
+                    name = _slugify(requirement)
             test_file, implementation_file = _pod_file_paths(language, name, src_dir, test_dir)
 
             playbook_id = self.playbook_id or "mcp_tdd_playbook"
@@ -1059,12 +1066,15 @@ class ACETools:
             )
 
             start = time.monotonic()
-            polyglot_result = runner.run(
-                feature_requirement=requirement,
-                test_file=test_file,
-                implementation_file=implementation_file,
-                languages=[language],
-            )
+            run_kwargs = {
+                "feature_requirement": requirement,
+                "test_file": test_file,
+                "implementation_file": implementation_file,
+                "languages": [language],
+            }
+            if feature_file:
+                run_kwargs["exact_only"] = True
+            polyglot_result = runner.run(**run_kwargs)
             elapsed = time.monotonic() - start
 
             run_result = polyglot_result.language_results[language]
