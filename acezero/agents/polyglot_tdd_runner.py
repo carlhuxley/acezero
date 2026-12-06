@@ -82,6 +82,17 @@ class PodFactory:
                 project_root=kwargs["project_root"],
                 orchestrator=kwargs["orchestrator"],
             )
+        if language == "rust":
+            from acezero.agents.rust_language_pod import RustLanguagePod
+            return RustLanguagePod(
+                llm_client=kwargs["llm_client"],
+                project_root=kwargs["project_root"],
+                orchestrator=kwargs["orchestrator"],
+                playbook_manager=kwargs.get("playbook_manager"),
+                retrieval_service=kwargs.get("retrieval_service"),
+                team_id=kwargs.get("team_id"),
+                project_id=kwargs.get("project_id"),
+            )
         raise ValueError(f"Unsupported language: {language}")
 
 

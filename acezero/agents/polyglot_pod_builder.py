@@ -12,7 +12,7 @@ like PolyglotTDDRunner(pod_factory, pod_kwargs=build_all_pod_kwargs(...)).
 from pathlib import Path
 from typing import Any
 
-_SUPPORTED_LANGUAGES = ("python", "typescript", "go")
+_SUPPORTED_LANGUAGES = ("python", "typescript", "go", "rust")
 
 
 def build_pod_kwargs(
@@ -75,6 +75,17 @@ def build_pod_kwargs(
             "llm_client": llm_client,
             "project_root": project_root,
             "orchestrator": PodmanOrchestrator(runner=GoRunner()),
+            "playbook_manager": playbook_manager,
+            "retrieval_service": retrieval_service,
+            "team_id": team_id,
+            "project_id": project_id,
+        }
+    if language == "rust":
+        from acezero.agents.rust_runner import RustRunner
+        return {
+            "llm_client": llm_client,
+            "project_root": project_root,
+            "orchestrator": PodmanOrchestrator(runner=RustRunner()),
             "playbook_manager": playbook_manager,
             "retrieval_service": retrieval_service,
             "team_id": team_id,
