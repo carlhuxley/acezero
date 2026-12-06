@@ -34,6 +34,8 @@ def _pod_file_paths(language: str, name: str, src_dir: Path, test_dir: Path) -> 
         return test_dir / f"{name}.test.ts", src_dir / f"{name}.ts"
     if language == "go":
         return test_dir / f"{name}_test.go", src_dir / f"{name}.go"
+    if language == "rust":
+        return test_dir / f"{name}_test.rs", src_dir / f"{name}.rs"
     raise ValueError(f"Unsupported language: {language!r}")
 
 
@@ -412,7 +414,7 @@ class ACETools:
                         },
                         "language": {
                             "type": "string",
-                            "enum": ["python", "typescript", "go"],
+                            "enum": ["python", "typescript", "go", "rust"],
                             "default": "python",
                             "description": "Target language. Each runs in its own sandboxed container image.",
                         },
@@ -967,10 +969,10 @@ class ACETools:
             "total_bullets": playbook.metadata.total_bullets,
         }
 
-    _LANGUAGES = ("python", "typescript", "go")
+    _LANGUAGES = ("python", "typescript", "go", "rust")
 
     def _handle_build_feature(self, args: dict) -> dict:
-        """Handle build_feature tool call: sandboxed TDD in Python/TypeScript/Go.
+        """Handle build_feature tool call: sandboxed TDD in Python/TypeScript/Go/Rust.
 
         RED/GREEN/REFACTOR run inside PodmanOrchestrator-backed language pods
         (rootless, --network none, --cap-drop=all) via PolyglotTDDRunner —

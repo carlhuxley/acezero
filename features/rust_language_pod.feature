@@ -180,7 +180,11 @@
 #        (ast.FunctionDef / ast.ClassDef in its source) are exactly
 #        extract_rust_code and RustLanguagePod. Every file the pod writes
 #        goes through the module-level name commit_to_disk(code, path),
-#        imported from acezero.agents.go_language_pod.
+#        imported from acezero.agents.go_language_pod. The module, the
+#        RustLanguagePod class, extract_rust_code and each of __init__,
+#        run_red, run_green, run_refactor and token_usage have a non-empty
+#        docstring (ast.get_docstring), and the module docstring names
+#        features/rust_language_pod.feature.
 
 Feature: Rust language pod
   As ACE building Rust code
@@ -197,11 +201,24 @@ Feature: Rust language pod
     And the patched commit_to_disk was called once with ("use pulse::add;\n#[test]\nfn t() { assert_eq!(add(1, 2), 3); }", tmp_path / "add_test.rs")
     And after RustLanguagePod(...) is built, llm.generate is no longer the kept generate double
 
+  @rule-R13
+  Scenario: The module, the pod and its public methods are documented
+    When the source of acezero/agents/rust_language_pod.py is parsed with ast
+    Then ast.get_docstring is non-empty for the module, for extract_rust_code, for the RustLanguagePod class, and for its __init__, run_red, run_green, run_refactor and token_usage
+    And the module docstring contains "features/rust_language_pod.feature"
+
   @rule-R1
   Scenario: The pod is a LanguagePod and meters every phase
     Given llm replies "```rust\nuse pulse::add;\n#[test]\nfn t() { assert_eq!(add(1, 2), 3); }\n```" and the orchestrator pulse returns PhaseResult(passed=False, output="FAIL", error=None)
     When pod.run_red(spec) is called, then pod.run_refactor(spec with cycle_number=2)
     Then isinstance(pod, LanguagePod) is True
+    And pod.token_usage() has one TokenUsage with cycle_number 1 and one with cycle_number 2
+
+  @rule-R1
+  Scenario: Usage is recorded when the LLM fails and when multi-file GREEN is refused
+    Given the kept generate double raises RuntimeError("LLM unavailable")
+    When pod.run_red(spec) is called, then pod.run_green(spec with cycle_number=2 and extra_target_files=[tmp_path / "a.rs"])
+    Then the RED result's error is "LLM unavailable"
     And pod.token_usage() has one TokenUsage with cycle_number 1 and one with cycle_number 2
 
   @rule-R2
