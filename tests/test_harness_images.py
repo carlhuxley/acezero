@@ -36,7 +36,7 @@ class FakeRun:
 
 
 def test_every_image_has_its_containerfile_in_the_package():
-    assert set(hi.IMAGES) == {"python", "typescript", "go", "simulation"}
+    assert set(hi.IMAGES) == {"python", "typescript", "go", "rust", "simulation"}
     for image in hi.IMAGES.values():
         assert image.containerfile.is_file(), image.containerfile
         assert image.containerfile.parent == hi.HARNESS_DIR
@@ -46,6 +46,7 @@ def test_tags_are_the_ones_the_runners_use():
     assert hi.IMAGES["python"].tag == "localhost/ace-harness:latest"
     assert hi.IMAGES["typescript"].tag == "localhost/ace-ts-harness:latest"
     assert hi.IMAGES["go"].tag == "localhost/ace-go-harness:latest"
+    assert hi.IMAGES["rust"].tag == "localhost/ace-rust-harness:latest"
     assert hi.IMAGES["simulation"].tag == "localhost/ace-sim-harness:latest"
 
 
@@ -119,7 +120,7 @@ def test_setup_builds_the_python_image_by_default(monkeypatch, capsys):
 def test_setup_all_builds_every_image(monkeypatch):
     code, run = _setup(["--all"], monkeypatch)
     assert code == 0
-    assert len(run.calls) == 4
+    assert len(run.calls) == 5
 
 
 def test_setup_picks_images_by_flag(monkeypatch):
@@ -140,7 +141,7 @@ def test_setup_dry_run_prints_commands_and_builds_nothing(monkeypatch, capsys):
     assert code == 0
     assert run.calls == []
     out = capsys.readouterr().out
-    assert out.count("podman build") == 4
+    assert out.count("podman build") == 5
 
 
 def test_setup_reports_a_failed_build(monkeypatch, capsys):

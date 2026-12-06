@@ -109,10 +109,10 @@ from definitions shipped in the package. Build them once:
 
 ```bash
 ace setup                  # the Python image
-ace setup --all            # also TypeScript, Go and the simulation image
+ace setup --all            # also TypeScript, Go, Rust and the simulation image
 ```
 
-`--typescript`, `--go` and `--simulation` pick individual images;
+`--typescript`, `--go`, `--rust` and `--simulation` pick individual images;
 `--dry-run` shows the `podman build` commands without running them.
 Without the Python image, the first RED phase fails with a Podman error
 about the missing image.
