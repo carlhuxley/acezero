@@ -308,17 +308,11 @@ def test_clippy_error_without_spans_is_still_a_finding():
     assert rust_runner.clippy_findings(raw) == (["error: m\n"], 0)
 
 
-def test_rust_runner_preserves_unwired_language_pod_and_runner_aliases():
+def test_rust_runner_leaves_other_runners_and_aliases_unchanged():
     import acezero.agents.podman_runner as podman_runner
-    import acezero.agents.polyglot_pod_builder as polyglot_pod_builder
     from acezero.agents.go_runner import GoRunner
     from acezero.agents.podman_runner import PodmanRunner
 
-    assert polyglot_pod_builder._SUPPORTED_LANGUAGES == (
-        "python",
-        "typescript",
-        "go",
-    )
     assert GoRunner().describe()["image"] == "localhost/ace-go-harness:latest"
     assert PodmanRunner().describe()["image"] == "localhost/ace-harness:latest"
     assert rust_runner.PodmanRunner is podman_runner.PodmanRunner
@@ -845,6 +839,268 @@ def test_send_pulse_lists_clippy_findings_before_lint_suppressions(
         "ok\n\n"
         "clippy failed (lint):\n"
         "warning: unneeded return\n"
+        "\n\n"
+        "lint suppression not allowed (allow/expect attributes):\n"
+        "widget.rs:1: #![allow(dead_code)]"
+    )
+
+
+def test_clippy_test_file_findings_are_separated_except_unsafe_code():
+    def diag(code, level, file, line=1, text="t"):
+        return json.dumps({
+            "reason": "compiler-message",
+            "message": {
+                "code": {"code": code, "explanation": None},
+                "level": level,
+                "message": text,
+                "spans": [{
+                    "file_name": file,
+                    "line_start": line,
+                    "column_start": 1,
+                }],
+                "rendered": f"{level}: {text}\n",
+            },
+        })
+
+    raw = "\n".join([
+        diag("clippy::bool_assert_comparison", "warning", "widget_test.rs",
+             text="literal bool in assert"),
+        diag("clippy::eq_op", "error", "widget_test.rs", line=2,
+             text="equal expressions"),
+        diag("unsafe_code", "error", "widget_test.rs", line=3,
+             text="usage of an `unsafe` block"),
+        diag("clippy::ptr_arg", "warning", "widget.rs",
+             text="writing &Vec"),
+        diag("clippy::eq_op", "error", "widget_test.rs", line=2,
+             text="equal expressions"),
+    ])
+
+    assert rust_runner.clippy_findings(raw, skip_test_files=True) == (
+        [
+            "error: usage of an `unsafe` block\n",
+            "warning: writing &Vec\n",
+        ],
+        1,
+    )
+    assert rust_runner.test_file_lints(raw) == [
+        "warning: literal bool in assert\n",
+        "error: equal expressions\n",
+    ]
+    assert rust_runner.clippy_findings(raw) == (
+        [
+            "warning: literal bool in assert\n",
+            "error: equal expressions\n",
+            "error: usage of an `unsafe` block\n",
+            "warning: writing &Vec\n",
+        ],
+        2,
+    )
+
+
+def test_test_file_lints_is_empty_without_test_file_findings():
+    def diag(code, level, file="widget.rs", line=1, col=1, text="t"):
+        return json.dumps({
+            "reason": "compiler-message",
+            "message": {
+                "code": {"code": code, "explanation": None},
+                "level": level,
+                "message": text,
+                "spans": [{
+                    "file_name": file,
+                    "line_start": line,
+                    "column_start": col,
+                }],
+                "rendered": f"{level}: {text}\n",
+            },
+        })
+
+    assert rust_runner.test_file_lints(
+        diag("clippy::ptr_arg", "warning", file="widget.rs")
+    ) == []
+    assert rust_runner.test_file_lints("") == []
+
+
+def test_send_pulse_nonblocking_test_file_lints_allow_clippy_failure(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+
+    def diag(code, level, file="widget_test.rs", line=1, text="t"):
+        return json.dumps({
+            "reason": "compiler-message",
+            "message": {
+                "code": {"code": code, "explanation": None},
+                "level": level,
+                "message": text,
+                "spans": [{
+                    "file_name": file,
+                    "line_start": line,
+                    "column_start": 1,
+                }],
+                "rendered": f"{level}: {text}\n",
+            },
+        })
+
+    clippy_stdout = "\n".join([
+        diag(
+            "clippy::bool_assert_comparison",
+            "warning",
+            text="literal bool in assert",
+        ),
+        diag("clippy::eq_op", "error", line=2, text="equal expressions"),
+    ])
+
+    def fake_stream(cmd, *, timeout=None, text=True):
+        if "clippy" in cmd:
+            return SimpleNamespace(
+                returncode=101,
+                stdout=clippy_stdout,
+                stderr="error: could not compile",
+            )
+        if "rustfmt" in cmd:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(rust_runner, "_run_streaming", fake_stream)
+    runner = RustRunner(container_name="rr")
+    runner._host_ws = workspace
+
+    result = runner.send_pulse({
+        "widget.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n",
+        "widget_test.rs": (
+            "use pulse::add;\n"
+            "#[test]\n"
+            "fn adds() { assert_eq!(add(2, 3), 5); }\n"
+        ),
+    })
+
+    assert result.exit_code == 0
+    assert result.stdout == (
+        "ok\n\n"
+        "clippy findings in test files (not blocking):\n"
+        "warning: literal bool in assert\n"
+        "error: equal expressions\n"
+    )
+    assert result.bandit_high == 0
+    assert result.bandit_clean is True
+
+
+def test_send_pulse_unsafe_code_in_test_file_fails_lint_and_security_gate(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    clippy_stdout = json.dumps({
+        "reason": "compiler-message",
+        "message": {
+            "code": {"code": "unsafe_code", "explanation": None},
+            "level": "error",
+            "message": "usage of an `unsafe` block",
+            "spans": [{
+                "file_name": "widget_test.rs",
+                "line_start": 1,
+                "column_start": 1,
+            }],
+            "rendered": "error: usage of an `unsafe` block\n",
+        },
+    })
+
+    def fake_stream(cmd, *, timeout=None, text=True):
+        if "clippy" in cmd:
+            return SimpleNamespace(returncode=101, stdout=clippy_stdout, stderr="")
+        if "rustfmt" in cmd:
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(rust_runner, "_run_streaming", fake_stream)
+    runner = RustRunner(container_name="rr")
+    runner._host_ws = workspace
+
+    result = runner.send_pulse({
+        "widget.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n",
+        "widget_test.rs": (
+            "use pulse::add;\n"
+            "#[test]\n"
+            "fn adds() { assert_eq!(add(2, 3), 5); }\n"
+        ),
+    })
+
+    assert result.exit_code == 1
+    assert result.stdout == (
+        "ok\n\nclippy failed (lint):\n"
+        "error: usage of an `unsafe` block\n"
+    )
+    assert result.bandit_high == 1
+    assert result.bandit_clean is False
+
+
+def test_send_pulse_orders_blocking_test_file_and_suppression_diagnostics(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+
+    def diag(code, level, file, text):
+        return json.dumps({
+            "reason": "compiler-message",
+            "message": {
+                "code": {"code": code, "explanation": None},
+                "level": level,
+                "message": text,
+                "spans": [{
+                    "file_name": file,
+                    "line_start": 1,
+                    "column_start": 1,
+                }],
+                "rendered": f"{level}: {text}\n",
+            },
+        })
+
+    clippy_stdout = "\n".join([
+        diag("clippy::ptr_arg", "warning", "widget.rs", "writing &Vec"),
+        diag(
+            "clippy::bool_assert_comparison",
+            "warning",
+            "widget_test.rs",
+            "literal bool in assert",
+        ),
+    ])
+
+    def fake_stream(cmd, *, timeout=None, text=True):
+        if "clippy" in cmd:
+            return SimpleNamespace(returncode=0, stdout=clippy_stdout, stderr="")
+        if "rustfmt" in cmd:
+            return SimpleNamespace(
+                returncode=0, stdout="FMT:" + cmd[-1] + "\n", stderr=""
+            )
+        return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+    monkeypatch.setattr(rust_runner, "_run_streaming", fake_stream)
+    runner = RustRunner(container_name="rr")
+    runner._host_ws = workspace
+
+    result = runner.send_pulse({
+        "widget.rs": (
+            "#![allow(dead_code)]\n"
+            "pub fn n(v: &Vec<i32>) -> usize { v.len() }\n"
+        ),
+        "widget_test.rs": "#[test]\nfn t() {}\n",
+    })
+
+    assert result.exit_code == 1
+    assert result.stdout == (
+        "ok\n\nclippy failed (lint):\n"
+        "warning: writing &Vec\n"
+        "\n\n"
+        "clippy findings in test files (not blocking):\n"
+        "warning: literal bool in assert\n"
         "\n\n"
         "lint suppression not allowed (allow/expect attributes):\n"
         "widget.rs:1: #![allow(dead_code)]"

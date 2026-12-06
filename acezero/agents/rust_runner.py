@@ -111,16 +111,24 @@ class RustRunner(PodmanRunner):
                 continue
             formatted_files[name] = format_result.stdout
 
-        findings, high_count = clippy_findings(clippy_result.stdout)
-        suppressions = lint_suppressions(files)
-        lint_failed = (
-            clippy_result.returncode != 0 or bool(findings) or bool(suppressions)
+        findings, high_count = clippy_findings(
+            clippy_result.stdout, skip_test_files=True
         )
+        test_findings = test_file_lints(clippy_result.stdout)
+        suppressions = lint_suppressions(files)
+        clippy_failed = clippy_result.returncode != 0
+        blocking_clippy_failure = clippy_failed and not test_findings
+        lint_failed = bool(findings) or bool(suppressions) or blocking_clippy_failure
 
         stdout = test_result.stdout
-        if clippy_result.returncode != 0 or findings:
+        if findings or blocking_clippy_failure:
             lint_details = "".join(findings) if findings else clippy_result.stderr
             stdout += "\n\nclippy failed (lint):\n" + lint_details
+        if test_findings:
+            stdout += (
+                "\n\nclippy findings in test files (not blocking):\n"
+                + "".join(test_findings)
+            )
         if suppressions:
             stdout += (
                 "\n\nlint suppression not allowed (allow/expect attributes):\n"
@@ -212,23 +220,31 @@ def lint_suppressions(files: dict[str, str]) -> list[str]:
     return findings
 
 
-def clippy_findings(raw: str) -> tuple[list[str], int]:
+def _compiler_message(line: str) -> dict | None:
+    """Return a compiler message from a JSON line, or None if it is not one."""
+    try:
+        record = json.loads(line)
+    except (ValueError, RecursionError):
+        return None
+
+    if not isinstance(record, dict) or record.get("reason") != "compiler-message":
+        return None
+
+    message = record.get("message")
+    return message if isinstance(message, dict) else None
+
+
+def clippy_findings(
+    raw: str, *, skip_test_files: bool = False
+) -> tuple[list[str], int]:
     """Return unique rendered Clippy findings and the count of high findings."""
     findings = []
     seen = set()
     high_count = 0
 
     for line in raw.splitlines():
-        try:
-            record = json.loads(line)
-        except (ValueError, RecursionError):
-            continue
-
-        if not isinstance(record, dict) or record.get("reason") != "compiler-message":
-            continue
-
-        message = record.get("message")
-        if not isinstance(message, dict):
+        message = _compiler_message(line)
+        if message is None:
             continue
 
         level = message.get("level")
@@ -244,6 +260,15 @@ def clippy_findings(raw: str) -> tuple[list[str], int]:
         first_span = {}
         if isinstance(spans, list) and spans and isinstance(spans[0], dict):
             first_span = spans[0]
+
+        filename = first_span.get("file_name")
+        if (
+            skip_test_files
+            and isinstance(filename, str)
+            and filename.endswith("_test.rs")
+            and code != "unsafe_code"
+        ):
+            continue
 
         text = message.get("message")
         key = (
@@ -266,3 +291,36 @@ def clippy_findings(raw: str) -> tuple[list[str], int]:
             high_count += 1
 
     return findings, high_count
+
+
+def test_file_lints(raw: str) -> list[str]:
+    """Return rendered Clippy findings from Rust test files, excluding unsafe code."""
+    test_records = []
+
+    for line in raw.splitlines():
+        message = _compiler_message(line)
+        if message is None:
+            continue
+
+        spans = message.get("spans")
+        if not isinstance(spans, list) or not spans or not isinstance(spans[0], dict):
+            continue
+
+        filename = spans[0].get("file_name")
+        if not isinstance(filename, str) or not filename.endswith("_test.rs"):
+            continue
+
+        code_info = message.get("code")
+        code = code_info.get("code") if isinstance(code_info, dict) else None
+        if code == "unsafe_code":
+            continue
+
+        test_records.append(line)
+
+    findings, _ = clippy_findings("\n".join(test_records))
+    return findings
+
+
+# Its name starts with test_, so pytest would collect it from any test
+# module that imports it.
+test_file_lints.__test__ = False

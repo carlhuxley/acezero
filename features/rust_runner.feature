@@ -139,23 +139,40 @@
 #        keeping its stdout as formatted_files[name] when the return code
 #        is 0 and stdout is not empty.
 #   [R8] The pulse passes (exit_code 0) only when cargo test returned 0 and
-#        the lint gate is clean: clippy returned 0, clippy_findings found
-#        nothing and lint_suppressions(files) is empty. Otherwise
-#        exit_code is 1.
+#        the lint gate is clean: clippy_findings(clippy stdout,
+#        skip_test_files=True) found nothing, lint_suppressions(files) is
+#        empty, and clippy returned 0 or test_file_lints(clippy stdout) is
+#        not empty (a non-zero clippy exit that only test-file findings
+#        explain does not fail the pulse). Otherwise exit_code is 1.
+#        (Amended 2026-12-06 with R11 and R12: before, any clippy finding
+#        failed the pulse, including one in the test file RED wrote, which
+#        GREEN may not edit, so such a build could never go green.)
 #   [R9] PulseResult fields. stdout is cargo test's stdout, then, when
-#        clippy returned non-zero or found anything,
-#        "\n\nclippy failed (lint):\n" + the rendered texts joined with ""
-#        (or clippy's stderr when there are none), then, when there are
-#        suppressions, "\n\nlint suppression not allowed (allow/expect
+#        clippy_findings(..., skip_test_files=True) found anything,
+#        "\n\nclippy failed (lint):\n" + its rendered texts joined with "",
+#        or, when clippy returned non-zero and found nothing at all (both
+#        lists empty), the same heading + clippy's stderr; then, when
+#        test_file_lints is not empty, "\n\nclippy findings in test files
+#        (not blocking):\n" + its texts joined with ""; then, when there
+#        are suppressions, "\n\nlint suppression not allowed (allow/expect
 #        attributes):\n" + the entries joined with "\n". stderr is the
 #        non-empty ones of test's and clippy's stderr joined with "\n".
-#        bandit_output is clippy's stdout; bandit_high the HIGH count;
+#        bandit_output is clippy's stdout; bandit_high the HIGH count of
+#        clippy_findings(..., skip_test_files=True);
 #        bandit_medium and bandit_low 0; bandit_clean is HIGH == 0;
 #        h_executed is self._compute_workspace_hash(list(files));
 #        formatted_files is the R7 dict, or None when it is empty.
-#   [R10] Unchanged: PodmanRunner and GoRunner, and the languages the pod
-#        builder supports: polyglot_pod_builder._SUPPORTED_LANGUAGES is
-#        still ("python", "typescript", "go"). Wiring Rust in is slice 2.
+#   [R10] Unchanged: PodmanRunner and GoRunner. (Amended 2026-12-06: the
+#        pin on polyglot_pod_builder._SUPPORTED_LANGUAGES moved to
+#        features/rust_language_pod.feature, which wires Rust in.)
+#   [R11] clippy_findings(raw, *, skip_test_files=False). With the default,
+#        it behaves exactly as R6. With skip_test_files=True, a finding
+#        whose first span's file_name ends in "_test.rs" and whose code is
+#        not "unsafe_code" is left out: not returned and not counted as
+#        HIGH. Unsafe code in a test file still counts and is returned.
+#   [R12] test_file_lints(raw) -> list[str] returns the rendered texts of
+#        exactly the findings R11 leaves out, deduplicated with R6's key,
+#        in first-seen order.
 #
 # Checked by hand, not built (a build's sandbox has no podman):
 # tests/test_rust_runner_podman.py runs RustRunner in the real image
@@ -373,7 +390,47 @@ Feature: Rust sandbox runner
     Then its stdout is "ok\n\nclippy failed (lint):\nwarning: unneeded return\n\n\nlint suppression not allowed (allow/expect attributes):\nwidget.rs:1: #![allow(dead_code)]"
 
   @rule-R10
-  Scenario: The Rust pod is not wired in yet and the other runners are unchanged
-    Then polyglot_pod_builder._SUPPORTED_LANGUAGES == ("python", "typescript", "go")
-    And GoRunner().describe()["image"] is "localhost/ace-go-harness:latest" and PodmanRunner().describe()["image"] is "localhost/ace-harness:latest"
+  Scenario: The other runners are unchanged
+    Then GoRunner().describe()["image"] is "localhost/ace-go-harness:latest" and PodmanRunner().describe()["image"] is "localhost/ace-harness:latest"
     And acezero.agents.rust_runner.PodmanRunner is acezero.agents.podman_runner.PodmanRunner and acezero.agents.rust_runner._run_streaming is acezero.agents.podman_runner._run_streaming
+
+  @rule-R11 @rule-R12
+  Scenario: Findings in test files are set apart, except unsafe code
+    Given raw is these lines joined by "\n":
+      | line                                                                                                     |
+      | diag("clippy::bool_assert_comparison", "warning", file="widget_test.rs", text="literal bool in assert") |
+      | diag("clippy::eq_op", "error", file="widget_test.rs", line=2, text="equal expressions")                 |
+      | diag("unsafe_code", "error", file="widget_test.rs", line=3, text="usage of an `unsafe` block")          |
+      | diag("clippy::ptr_arg", "warning", file="widget.rs", text="writing &Vec")                               |
+      | diag("clippy::eq_op", "error", file="widget_test.rs", line=2, text="equal expressions")                 |
+    Then clippy_findings(raw, skip_test_files=True) == (["error: usage of an `unsafe` block\n", "warning: writing &Vec\n"], 1)
+    And test_file_lints(raw) == ["warning: literal bool in assert\n", "error: equal expressions\n"]
+    And clippy_findings(raw) == (["warning: literal bool in assert\n", "error: equal expressions\n", "error: usage of an `unsafe` block\n", "warning: writing &Vec\n"], 2)
+
+  @rule-R12
+  Scenario: No test-file findings gives an empty list
+    Then test_file_lints(diag("clippy::ptr_arg", "warning", file="widget.rs")) == []
+    And test_file_lints("") == []
+
+  @rule-R8 @rule-R9 @rule-R11 @rule-R12
+  Scenario: Lints in RED's test file do not block the pulse
+    Given the fake test result is (0, "ok", "") and the fake clippy result is (101, diag("clippy::bool_assert_comparison", "warning", file="widget_test.rs", text="literal bool in assert") + "\n" + diag("clippy::eq_op", "error", file="widget_test.rs", line=2, text="equal expressions"), "error: could not compile")
+    When runner.send_pulse(the default workspace) is called
+    Then the result's exit_code is 0
+    And its stdout is "ok\n\nclippy findings in test files (not blocking):\nwarning: literal bool in assert\nerror: equal expressions\n"
+    And its bandit_high is 0 and bandit_clean is True
+
+  @rule-R8 @rule-R9 @rule-R11
+  Scenario: Unsafe code in a test file still fails the pulse
+    Given the fake test result is (0, "ok", "") and the fake clippy result is (101, diag("unsafe_code", "error", file="widget_test.rs", text="usage of an `unsafe` block"), "")
+    When runner.send_pulse(the default workspace) is called
+    Then the result's exit_code is 1
+    And its stdout is "ok\n\nclippy failed (lint):\nerror: usage of an `unsafe` block\n"
+    And its bandit_high is 1 and bandit_clean is False
+
+  @rule-R8 @rule-R9 @rule-R12
+  Scenario: Blocking findings, test-file findings and suppressions appear in that order
+    Given the fake test result is (0, "ok", "") and the fake clippy result is (0, diag("clippy::ptr_arg", "warning", file="widget.rs", text="writing &Vec") + "\n" + diag("clippy::bool_assert_comparison", "warning", file="widget_test.rs", text="literal bool in assert"), "")
+    When runner.send_pulse({"widget.rs": "#![allow(dead_code)]\npub fn n(v: &Vec<i32>) -> usize { v.len() }\n", "widget_test.rs": "#[test]\nfn t() {}\n"}) is called
+    Then the result's exit_code is 1
+    And its stdout is "ok\n\nclippy failed (lint):\nwarning: writing &Vec\n\n\nclippy findings in test files (not blocking):\nwarning: literal bool in assert\n\n\nlint suppression not allowed (allow/expect attributes):\nwidget.rs:1: #![allow(dead_code)]"
