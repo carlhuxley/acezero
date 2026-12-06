@@ -435,6 +435,7 @@ def _build_parser() -> argparse.ArgumentParser:
         ("python", "Python projects"),
         ("typescript", "TypeScript projects"),
         ("go", "Go projects"),
+        ("rust", "Rust projects"),
         ("simulation", "the PyBullet simulation pod"),
     ):
         setup.add_argument(f"--{name}", action="store_true", help=f"Build the image for {what}")

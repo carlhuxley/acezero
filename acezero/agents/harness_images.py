@@ -46,6 +46,8 @@ IMAGES = {
                      HARNESS_DIR / "Containerfile.ts", "TypeScript projects"),
         HarnessImage("go", "localhost/ace-go-harness:latest",
                      HARNESS_DIR / "Containerfile.go", "Go projects"),
+        HarnessImage("rust", "localhost/ace-rust-harness:latest",
+                     HARNESS_DIR / "Containerfile.rust", "Rust projects"),
         HarnessImage("simulation", "localhost/ace-sim-harness:latest",
                      HARNESS_DIR / "Containerfile.simulation",
                      "the PyBullet simulation pod"),

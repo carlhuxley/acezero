@@ -48,7 +48,7 @@ settings. You don't need one if you pass `--model claude-cli`.
 
 `ace tdd` runs everything in `localhost/ace-harness:latest`. Build it once
 (the definition ships with ACEZero; `ace setup --all` also builds the
-TypeScript, Go and simulation images):
+TypeScript, Go, Rust and simulation images):
 
 ```bash
 ace setup

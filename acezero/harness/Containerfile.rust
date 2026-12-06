@@ -1,0 +1,27 @@
+FROM docker.io/library/rust:1.99-alpine
+
+# musl-dev gives rustc's linker the C runtime it needs to link test binaries
+# on Alpine. clippy (the lint and security gate) and rustfmt (REFACTOR's
+# formatter) are rustup components, added at build time so nothing is
+# fetched at runtime.
+RUN apk add --no-cache musl-dev \
+ && rustup component add clippy rustfmt
+
+# Non-root runner user (matches Containerfile.go and Containerfile.ts).
+RUN addgroup -S ace && adduser -S ace -G ace
+
+# Workspace bind-mounted here by the runner (read-only at runtime).
+RUN mkdir -p /workspace && chown ace:ace /workspace
+
+# The root filesystem and /workspace are read-only at runtime; /tmp is a
+# tmpfs. Cargo writes its build output and its own cache files there.
+# Cargo.lock is written by the runner, since cargo cannot write it into the
+# read-only workspace. The crate has no dependencies and runs with
+# --network none, so cargo is told to stay offline.
+ENV CARGO_TARGET_DIR=/tmp/target
+ENV CARGO_HOME=/tmp/cargo-home
+ENV PATH=/usr/local/cargo/bin:$PATH
+ENV CARGO_NET_OFFLINE=true
+
+USER ace
+WORKDIR /workspace
