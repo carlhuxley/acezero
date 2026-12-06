@@ -12,9 +12,10 @@ import json
 
 import pytest
 
-from acezero.cli.main import _build_parser, cmd_learn_from_commit
 from acezero.utils import git_reader
 from acezero.utils.commit_delta import build_payload
+from tests.conftest import COMMITTED, MESSAGE, SHA, WIDGET_SNAPSHOT
+from tests.conftest import learn_from_commit as _learn
 
 
 def test_generated_patch_orders_by_path_skips_unchanged_and_deletes_to_dev_null():
@@ -468,56 +469,6 @@ def test_learned_events_missing_db_returns_exact_empty_list_and_creates_no_file(
     assert not db_path.exists()
     assert not (tmp_path / "absent.db-journal").exists()
     assert not (tmp_path / "absent.db-wal").exists()
-
-SHA = "0123456789abcdef"
-WIDGET_SNAPSHOT = {
-    "feature": "features/widget.feature",
-    "base_commit": "p1",
-    "started_at": "2026-10-29 06:00:00.000000",
-    "finished_at": "2026-10-29 08:00:00.000000",
-    "success": True,
-    "playbook_id": "pb",
-    "model": None,
-    "files": {
-        "src/widget.py": {"before": "x = 1\n", "after": "x = 2\n"},
-        "tests/test_widget.py": {"before": None, "after": "def test_x(): pass\n"},
-    },
-}
-COMMITTED = {
-    "src/widget.py": "x = 3\n",
-    "tests/test_widget.py": "def test_x(): pass\n",
-    "features/widget.feature": "Feature: Widget\n",
-}
-MESSAGE = "feat: widget\n\nHand fixes: x is 3.\n"
-
-
-@pytest.fixture
-def ingest_project(tmp_path, monkeypatch):
-    """A project with a widget snapshot, and git_reader reporting commit SHA."""
-    project = tmp_path / "proj"
-    runs = project / ".ace" / "runs"
-    runs.mkdir(parents=True)
-    (runs / "widget.snapshot.json").write_text(json.dumps(WIDGET_SNAPSHOT))
-    monkeypatch.setattr(git_reader, "resolve_commit",
-                        lambda repo, sha: SHA if sha == SHA else None)
-    monkeypatch.setattr(git_reader, "commit_message",
-                        lambda repo, sha: MESSAGE if sha == SHA else None)
-    monkeypatch.setattr(git_reader, "commit_parent", lambda repo, sha: "p1")
-    monkeypatch.setattr(git_reader, "changed_files",
-                        lambda repo, sha: ["src/widget.py", "README.md"])
-    monkeypatch.setattr(git_reader, "show_file", lambda repo, sha, path: COMMITTED.get(path))
-    monkeypatch.setattr(git_reader, "renamed_files", lambda repo, sha: {})
-    monkeypatch.setenv("AUDIT_DATABASE_URL", f"sqlite:///{tmp_path / 'absent.db'}")
-    return project
-
-
-def _learn(project, *flags, sha=SHA):
-    args = _build_parser().parse_args(
-        ["learn-from-commit", sha, "--feature", "features/widget.feature",
-         "--project", str(project), *flags]
-    )
-    return cmd_learn_from_commit(args)
-
 
 def test_learn_from_commit_writes_package_to_ingest_dir(ingest_project, capsys):
     assert _learn(ingest_project) == 0

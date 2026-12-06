@@ -373,7 +373,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--out",
         type=Path,
         default=None,
-        help="Directory for the package (default: <project>/.ace/ingest/)",
+        help=(
+            "Directory for the package (default: the project's learning record, "
+            "<project>/.ace/ingest/, or ACE_HOME/learning/<playbook_id>/ingest/ "
+            "with learning_record: home)"
+        ),
     )
     lfc.add_argument(
         "--renamed",
@@ -391,7 +395,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     apd.add_argument(
         "directive", type=Path,
-        help="Path to a <name>.directive.json file (relative paths resolve against --project)",
+        help=(
+            "Path to a <name>.directive.json file (relative paths resolve against --project; "
+            "with learning_record: home a bare file name is read from "
+            "ACE_HOME/learning/<playbook_id>/directives/)"
+        ),
     )
     apd.add_argument(
         "--project",
@@ -1381,6 +1389,21 @@ def cmd_learn_from_commit(args: argparse.Namespace) -> int:
     from acezero.utils.commit_delta import build_payload, learned_events
 
     project_root = args.project.resolve()
+    from acezero.cli.config import ProjectConfig
+    from acezero.utils.learning_record import record_dir
+
+    try:
+        config = ProjectConfig.load(project_root)
+        configured_out_dir = record_dir(
+            project_root,
+            "ingest",
+            mode=config.learning_record,
+            playbook_id=config.playbook_id,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
     sha = args.sha
     snapshot_path = _snapshot_path(project_root, args.feature)
     try:
@@ -1451,7 +1474,7 @@ def cmd_learn_from_commit(args: argparse.Namespace) -> int:
         ),
         renamed=renamed,
     )
-    out_dir = args.out if args.out is not None else project_root / ".ace" / "ingest"
+    out_dir = args.out if args.out is not None else configured_out_dir
     out_path = out_dir / f"{sha[:12]}_{args.feature.stem}.json"
     _write_json(out_path, payload)
     print(out_path)
@@ -1482,6 +1505,8 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
     import hashlib
     from datetime import datetime
 
+    from acezero.cli.config import ProjectConfig
+    from acezero.utils import learning_record
     from acezero.utils.curation_directive import (
         ApplyError,
         apply_plan,
@@ -1491,7 +1516,17 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
     )
 
     project_root = args.project.resolve()
-    directive_path = project_root / args.directive
+    try:
+        config = ProjectConfig.load(project_root)
+        directive_path = learning_record.resolve_directive(
+            args.directive,
+            project_root,
+            mode=config.learning_record,
+            playbook_id=config.playbook_id,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     receipt_path = _receipt_path(directive_path)
     if receipt_path.exists():
         print(
@@ -1528,10 +1563,8 @@ def cmd_apply_directive(args: argparse.Namespace) -> int:
             print(f"error: {message}", file=sys.stderr)
         return 1
 
-    from acezero.cli.config import ProjectConfig
-
     playbook_id = directive["source"]["playbook_id"]
-    project_playbook_id = ProjectConfig.load(project_root).playbook_id
+    project_playbook_id = config.playbook_id
     if playbook_id != project_playbook_id:
         print(
             f"error: directive is for playbook {playbook_id}, but "

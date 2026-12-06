@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 import os
 import shutil
 
@@ -184,3 +185,62 @@ def routing_tools(tmp_path):
     tools = ACETools(playbook_id="pb1")
     tools._audit = LocalAuditClient(database_url=f"sqlite:///{tmp_path}/audit.db")
     return tools
+
+# features/commit_delta.feature and features/learning_record.feature:
+# a project with a build snapshot of features/widget.feature, and git_reader
+# patched to report commit SHA. Here, not in tests/test_commit_delta.py, so
+# a build's sandbox (which always stages this file) can use them.
+SHA = "0123456789abcdef"
+WIDGET_SNAPSHOT = {
+    "feature": "features/widget.feature",
+    "base_commit": "p1",
+    "started_at": "2026-10-29 06:00:00.000000",
+    "finished_at": "2026-10-29 08:00:00.000000",
+    "success": True,
+    "playbook_id": "pb",
+    "model": None,
+    "files": {
+        "src/widget.py": {"before": "x = 1\n", "after": "x = 2\n"},
+        "tests/test_widget.py": {"before": None, "after": "def test_x(): pass\n"},
+    },
+}
+COMMITTED = {
+    "src/widget.py": "x = 3\n",
+    "tests/test_widget.py": "def test_x(): pass\n",
+    "features/widget.feature": "Feature: Widget\n",
+}
+MESSAGE = "feat: widget\n\nHand fixes: x is 3.\n"
+
+
+@pytest.fixture
+def ingest_project(tmp_path, monkeypatch):
+    """A project with a widget snapshot, and git_reader reporting commit SHA."""
+    from acezero.utils import git_reader
+
+    project = tmp_path / "proj"
+    runs = project / ".ace" / "runs"
+    runs.mkdir(parents=True)
+    (runs / "widget.snapshot.json").write_text(json.dumps(WIDGET_SNAPSHOT))
+    monkeypatch.setattr(git_reader, "resolve_commit",
+                        lambda repo, sha: SHA if sha == SHA else None)
+    monkeypatch.setattr(git_reader, "commit_message",
+                        lambda repo, sha: MESSAGE if sha == SHA else None)
+    monkeypatch.setattr(git_reader, "commit_parent", lambda repo, sha: "p1")
+    monkeypatch.setattr(git_reader, "changed_files",
+                        lambda repo, sha: ["src/widget.py", "README.md"])
+    monkeypatch.setattr(git_reader, "show_file", lambda repo, sha, path: COMMITTED.get(path))
+    monkeypatch.setattr(git_reader, "renamed_files", lambda repo, sha: {})
+    monkeypatch.setenv("AUDIT_DATABASE_URL", f"sqlite:///{tmp_path / 'absent.db'}")
+    return project
+
+
+def learn_from_commit(project, *flags, sha=SHA):
+    """Run `ace learn-from-commit SHA --feature features/widget.feature
+    --project PROJECT *flags` and return its exit code."""
+    from acezero.cli.main import _build_parser, cmd_learn_from_commit
+
+    args = _build_parser().parse_args(
+        ["learn-from-commit", sha, "--feature", "features/widget.feature",
+         "--project", str(project), *flags]
+    )
+    return cmd_learn_from_commit(args)

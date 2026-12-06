@@ -42,12 +42,16 @@
 #    A ValueError from ProjectConfig.load prints "error: <message>" to
 #    stderr and returns 1, writing nothing.
 #
-# Test doubles. learn-from-commit tests use tests/test_commit_delta.py's
-# ingest_project fixture and _learn helper unchanged (a project under
-# tmp_path/"proj" holding .ace/runs/widget.snapshot.json, git_reader
-# patched to report commit SHA "0123456789abcdef0123456789abcdef01234567",
-# AUDIT_DATABASE_URL pointing at a missing sqlite file); a test that needs a
-# config writes <project>/.ace/config.yaml itself. apply-directive tests
+# Test doubles. learn-from-commit tests use the ingest_project fixture of
+# tests/conftest.py (a project under tmp_path/"proj" holding
+# .ace/runs/widget.snapshot.json, git_reader patched to report commit SHA
+# "0123456789abcdef", AUDIT_DATABASE_URL pointing at a missing sqlite file)
+# and run the command with
+#   from tests.conftest import learn_from_commit
+#   learn_from_commit(project, *flags)  # returns the exit code
+# Never import from another test module: a build's sandbox does not stage
+# it (amended 2026-12-06, after one build's test could not be collected).
+# A test that needs a config writes <project>/.ace/config.yaml itself. apply-directive tests
 # copy tests/test_curation_directive.py's FakeWriter (has_playbook,
 # bullet_content, deprecate, add; playbook "pb" holding bullet "ctx-1" with
 # content "Use hooks.") and install it with
@@ -62,7 +66,10 @@
 #                 "section": "strategies_and_hard_rules",
 #                 "content": "Edit the named file.", "reason": "hand fix"}]}
 # ACE_HOME is set with monkeypatch.setenv("ACE_HOME", str(tmp_path / "home"))
-# wherever a test leaves home=None in home mode.
+# wherever a test leaves home=None in home mode. Tests find the subcommands
+# with next(a for a in parser._actions
+#          if isinstance(a, argparse._SubParsersAction));
+# _actions also holds -h and --version, whose choices is None.
 #
 # Rules:
 #   [R1] record_dir in project mode returns project_root / ".ace" / kind.
@@ -107,6 +114,18 @@
 #   [R10] Nothing else changes: with no learning_record set, learn-from-commit
 #        writes <project>/.ace/ingest/<sha12>_<stem>.json and apply-directive
 #        resolves every relative path against --project, as today.
+#   [R11] The module uses core's ACE home, never its own:
+#        acezero.utils.learning_record.ace_home is
+#        acezero.config.paths.ace_home (the same object), and the module's
+#        source imports only pathlib and acezero.config.paths and defines no
+#        function named ace_home. (Added 2026-12-06: a build defined its own
+#        ace_home falling back to the user's home directory, so a run
+#        without ACE_HOME would have written to ~/learning/.)
+#   [R12] The ace parser is unchanged: _build_parser() keeps argparse's own
+#        help (add_help true), the --version option is registered before
+#        the subcommands, and `ace --version` still prints "ace <version>".
+#        (Added 2026-12-06: a build turned off add_help and moved the
+#        subcommands first to suit a test that broke on -h.)
 
 Feature: A project's learning record can live under ACE_HOME
   As a person whose project's learning record must stay out of its own history
@@ -180,7 +199,7 @@ Feature: A project's learning record can live under ACE_HOME
   Scenario: learn-from-commit writes to ACE_HOME in home mode
     Given the ingest_project project with .ace/config.yaml "learning_record: home\nplaybook_id: pb\n"
     And ACE_HOME is set to tmp_path / "home"
-    When `ace learn-from-commit 0123456789abcdef0123456789abcdef01234567 --feature features/widget.feature --project <project>` runs
+    When learn_from_commit(<project>) runs
     Then it returns 0
     And tmp_path / "home" / "learning" / "pb" / "ingest" / "0123456789ab_widget.json" exists
     And <project>/.ace/ingest does not exist
@@ -189,7 +208,7 @@ Feature: A project's learning record can live under ACE_HOME
   Scenario: --out still wins in home mode
     Given the ingest_project project with .ace/config.yaml "learning_record: home\nplaybook_id: pb\n"
     And ACE_HOME is set to tmp_path / "home"
-    When learn-from-commit runs with --out tmp_path / "out"
+    When learn_from_commit(<project>, "--out", str(tmp_path / "out")) runs
     Then it returns 0, tmp_path / "out" / "0123456789ab_widget.json" exists, and tmp_path / "home" does not exist
 
   @rule-R6
@@ -281,3 +300,24 @@ Feature: A project's learning record can live under ACE_HOME
     And the FakeWriter is installed
     When `ace apply-directive d1.directive.json --project <project> --yes` runs
     Then it returns 0, <project>/d1.directive.applied.json exists, and its "directive" field is "d1.directive.json"
+
+  @rule-R11
+  Scenario: The module uses core's ACE home
+    When acezero.utils.learning_record is imported
+    Then its ace_home is acezero.config.paths.ace_home
+    And ast.parse of its source file has only the imports "from pathlib import Path" and "from acezero.config.paths import ace_home"
+    And no function in it is named ace_home
+
+  @rule-R11
+  Scenario: Without ACE_HOME, home mode follows core's fallback
+    Given ACE_HOME is unset with monkeypatch.delenv("ACE_HOME", raising=False)
+    When record_dir(tmp_path / "proj", "ingest", mode="home", playbook_id="pb") is called
+    Then the result is acezero.config.paths.ace_home() / "learning" / "pb" / "ingest"
+    And the result is not Path.home() / "learning" / "pb" / "ingest"
+
+  @rule-R12
+  Scenario: The ace parser keeps its help and version options in place
+    When the parser from acezero.cli.main._build_parser() is built
+    Then parser.add_help is True and parser._actions[0].option_strings is ["-h", "--help"]
+    And the index in parser._actions of the action with option string "--version" is lower than the index of the argparse._SubParsersAction
+    And parsing ["--version"] raises SystemExit with code 0 and prints "ace " followed by acezero.__version__ to stdout

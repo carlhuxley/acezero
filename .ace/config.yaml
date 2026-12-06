@@ -11,6 +11,11 @@ sandbox_packages: [sqlalchemy, pydantic-settings, pgvector, httpx, numpy, pyyaml
 # the playbook after this checkout's directory.
 playbook_id: acezero
 
+# Keep this project's learning record (learn-from-commit packages,
+# directives, receipts) in ACE_HOME/learning/acezero/, out of this
+# repository's history (features/learning_record.feature).
+learning_record: home
+
 # GREEN gets the rules CGR3 picks for the task instead of whole sections,
 # so feedback on a rule reaches the rule that was used.
 cgr3_retrieval: true

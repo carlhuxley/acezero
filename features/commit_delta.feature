@@ -116,7 +116,9 @@
 #      from the local audit DB (the file of default_local_audit_url()) for
 #      the snapshot's playbook_id and time window, and writes
 #      build_payload(...) to <out>/<SHA[:12]>_<stem>.json, where out
-#      defaults to <project>/.ace/ingest/ (created if missing). Same JSON
+#      defaults to <project>/.ace/ingest/ (created if missing; with
+#      learning_record: home, ACE_HOME/learning/<playbook_id>/ingest/, see
+#      features/learning_record.feature). Same JSON
 #      formatting as the snapshot. Prints the path, returns 0.
 #    - Returns 1 with a message on stderr, writing nothing, when: there is
 #      no snapshot for the feature; git_reader.resolve_commit or
