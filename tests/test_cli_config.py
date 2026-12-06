@@ -307,3 +307,25 @@ def test_src_dir_must_be_a_relative_path_inside_the_project(tmp_path, value):
 
 def test_curator_mode_defaults_to_standard(tmp_path):
     assert ProjectConfig.load(_project(tmp_path)).curator_mode == "standard"
+
+
+# ---------------------------------------------------------------------------
+# learning_record (features/learning_record.feature)
+# ---------------------------------------------------------------------------
+
+def test_learning_record_defaults_to_project(tmp_path):
+    assert ProjectConfig.load(_project(tmp_path)).learning_record == "project"
+
+
+@pytest.mark.parametrize("mode", ["project", "home"])
+def test_learning_record_read_from_config_file(tmp_path, mode):
+    config = ProjectConfig.load(_project(tmp_path, config_yaml=f"learning_record: {mode}\n"))
+    assert config.learning_record == mode
+
+
+def test_learning_record_rejects_invalid_value(tmp_path):
+    with pytest.raises(ValueError) as excinfo:
+        ProjectConfig.load(_project(tmp_path, config_yaml="learning_record: away\n"))
+    assert str(excinfo.value) == (
+        "learning_record must be one of ('project', 'home'), got 'away'"
+    )

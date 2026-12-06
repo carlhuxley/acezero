@@ -14,6 +14,7 @@ except ImportError:
     yaml = None  # type: ignore[assignment]
 
 _VALID_SCOPES = {"local", "global", "both"}
+_LEARNING_RECORD_MODES = ("project", "home")
 _TEST_DIR_CANDIDATES = ["tests", "test"]
 _SRC_DIR_CANDIDATES = ["src", "lib"]
 
@@ -102,6 +103,11 @@ class ProjectConfig:
     # it as a script. Empty: no entry-module checks.
     entry: str = ""
     license_header: list[str] | None = None
+    # features/learning_record.feature: where learn-from-commit's packages
+    # and the project's directives live. "project" (default) keeps them in
+    # <project>/.ace/; "home" puts them under
+    # ACE_HOME/learning/<playbook_id>/.
+    learning_record: str = "project"
     # CLI-only (`ace tdd --impl`): build into this existing or new file
     # instead of <src_dir>/<feature stem>.py.
     impl_file: Path | None = None
@@ -158,6 +164,13 @@ class ProjectConfig:
             if problems:
                 raise ValueError("license_header: " + "; ".join(problems))
             license_header = list(license_header)
+
+        learning_record = raw.get("learning_record", "project")
+        if learning_record not in _LEARNING_RECORD_MODES:
+            raise ValueError(
+                f"learning_record must be one of {_LEARNING_RECORD_MODES}, "
+                f"got {learning_record!r}"
+            )
 
         test_dir = _detect_dir(project_root, _TEST_DIR_CANDIDATES, default="tests")
         src_dir = _src_dir(project_root, raw)
@@ -228,6 +241,7 @@ class ProjectConfig:
             allowed_packages=allowed_packages,
             entry=entry,
             license_header=license_header,
+            learning_record=learning_record,
         )
 
         if curator_mode != "standard":
