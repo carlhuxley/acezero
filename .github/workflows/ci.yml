@@ -17,7 +17,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install ruff
+      # Pinned so a new ruff release can't turn main red with no code change.
+      # Move it on purpose, after checking `ruff check acezero/ tests/` locally.
+      - run: pip install ruff==0.17.6
       - run: ruff check acezero/ tests/ --output-format=github
 
   test:

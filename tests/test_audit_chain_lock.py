@@ -92,7 +92,7 @@ def test_processes_appending_at_once_leave_one_unbroken_chain(tmp_path):
     prev_hashes = [prev for prev, _ in rows]
     assert len(set(prev_hashes)) == len(prev_hashes)
     assert prev_hashes[0] is None
-    for (_, earlier_hash), (prev, _) in zip(rows, rows[1:]):
+    for (_, earlier_hash), (prev, _) in zip(rows, rows[1:], strict=False):
         assert prev == earlier_hash
 
 
