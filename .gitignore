@@ -15,6 +15,7 @@ htmlcov/
 data/
 .local/
 .env
+/learning/
 
 # Prompts test_clean_room_air_gap.py dumps for inspection
 tests/artifacts/

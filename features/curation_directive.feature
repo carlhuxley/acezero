@@ -134,6 +134,11 @@
 #         set to the project that builds <directive's>"
 #    - The judge writes each directive to the project its package
 #      came from (the judge's --project option).
+#    - Amended 2026-12-06 (features/learning_record.feature): a project
+#      with `learning_record: home` keeps its packages, directives and
+#      receipts under ACE_HOME/learning/<playbook_id>/ instead, out of its
+#      own history. A directive is still applied with --project set to the
+#      project that builds its playbook.
 #
 # 4. A person sees and confirms what is applied (added 2026-12-03)
 #    A curated rule is served to GREEN on every cycle and never evicted;

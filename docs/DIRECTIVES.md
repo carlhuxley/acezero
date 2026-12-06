@@ -29,6 +29,14 @@ convention is `<sha12>_<feature stem>.directive.json`, matching the package
 they judge. `ace apply-directive` writes its receipt next to the directive
 as `<name>.directive.applied.json`.
 
+A project whose learning record should stay out of its own history can set
+`learning_record: home` in `.ace/config.yaml`. `ace learn-from-commit` then
+writes its packages to `ACE_HOME/learning/<playbook_id>/ingest/`, and the
+project's directives live in `ACE_HOME/learning/<playbook_id>/directives/`,
+beside the playbooks. `ace apply-directive <name>.directive.json` with a bare
+file name reads the directive from that folder; any other relative path
+still resolves against `--project`.
+
 ## Format
 
 A directive is a JSON object. The schema id is `ace.curation_directive/1`:
