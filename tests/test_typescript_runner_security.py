@@ -107,6 +107,19 @@ _VULN_TS = {
 }
 
 
+_SUPPRESSED_VULN_TS = {
+    "runner.ts": (
+        "/* eslint-disable */\n"
+        "import { exec } from 'child_process';\n"
+        "export function runCmd(userInput: string): void {\n"
+        "  // eslint-disable-next-line security/detect-child-process\n"
+        "  exec(userInput);\n"
+        "}\n"
+    ),
+    "runner.test.ts": _VULN_TS["runner.test.ts"],
+}
+
+
 @skip_no_podman
 def test_safe_code_has_no_high_findings(ts_runner):
     result = ts_runner.send_pulse(_SAFE_TS)
@@ -157,3 +170,11 @@ def test_send_pulse_broadcasts_incremental_chunk_events(ts_runner):
     ]
     assert len(chunk_events) > 0
     assert all(e.phase == "GREEN" for e in chunk_events)
+
+
+@skip_no_podman
+def test_eslint_disable_comments_do_not_hide_a_high_finding(ts_runner):
+    result = ts_runner.send_pulse(_SUPPRESSED_VULN_TS)
+    assert result.bandit_high >= 1
+    assert result.bandit_clean is False
+    assert "detect-child-process" in result.bandit_output
