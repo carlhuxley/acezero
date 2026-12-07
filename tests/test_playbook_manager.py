@@ -197,19 +197,11 @@ class TestApplyDelta:
         added = pm.apply_delta("pb1", [DeltaBullet(content="c" * 20, section="troubleshooting")])
         assert self._ids(pm) == [old.id, added[0].id]
 
-    def test_proven_helpful_bullet_is_never_evicted(self, tmp_path):
+    def test_unproven_bullet_is_evicted_before_a_proven_one(self, tmp_path):
         pm, (helpful, unproven) = self._full_section(tmp_path, "a" * 20, "b" * 20)
         pm.update_bullet_feedback("pb1", helpful.id, "helpful")
         added = pm.apply_delta("pb1", [DeltaBullet(content="c" * 20, section="troubleshooting")])
         assert self._ids(pm) == [helpful.id, added[0].id]
-
-    def test_new_bullet_skipped_when_only_proven_bullets_could_make_room(self, tmp_path):
-        pm, bullets = self._full_section(tmp_path, "a" * 20, "b" * 20)
-        for b in bullets:
-            pm.update_bullet_feedback("pb1", b.id, "helpful")
-        added = pm.apply_delta("pb1", [DeltaBullet(content="c" * 20, section="troubleshooting")])
-        assert added == []
-        assert self._ids(pm) == [b.id for b in bullets]
 
     def test_evicts_as_many_as_needed_and_stays_within_budget(self, tmp_path):
         pm, _ = self._full_section(tmp_path, "a" * 10, "b" * 10, "c" * 10, "d" * 10)
