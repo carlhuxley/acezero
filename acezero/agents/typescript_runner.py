@@ -196,6 +196,7 @@ class TypeScriptRunner(PodmanRunner):
                     "podman", "exec", "--workdir", _REMOTE_WS, self._name,
                     _ESLINT_BIN, "--format", "json",
                     "--no-config-lookup", "--config", _ESLINT_CONFIG,
+                    "--no-inline-config",
                     *ts_files,
                 ],
             )

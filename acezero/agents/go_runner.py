@@ -98,15 +98,15 @@ class GoRunner(PodmanRunner):
         # pulses in the same session reuse the warmed cache and are fast.
         _timeout = max(60, self._test_timeout * 6)
 
+        def _podman_exec(*args: str) -> list[str]:
+            return ["podman", "exec", "--workdir", _REMOTE_WS, self._name, *args]
+
         vet_proc = _run_streaming(
-            ["podman", "exec", "--workdir", _REMOTE_WS, self._name, _GO_BIN, "vet", "./..."],
+            _podman_exec(_GO_BIN, "vet", "./..."),
             timeout=_timeout,
         )
         test_proc = _run_streaming(
-            [
-                "podman", "exec", "--workdir", _REMOTE_WS, self._name,
-                _GO_BIN, "test", "-v", "-race", "./...",
-            ],
+            _podman_exec(_GO_BIN, "test", "-v", "-race", "./..."),
             timeout=_timeout,
         )
 
@@ -120,17 +120,14 @@ class GoRunner(PodmanRunner):
             if not name.endswith(".go"):
                 continue
             fmt_proc = subprocess.run(
-                ["podman", "exec", "--workdir", _REMOTE_WS, self._name, _GOFMT_BIN, name],
+                _podman_exec(_GOFMT_BIN, name),
                 capture_output=True, text=True, timeout=_timeout,
             )
             if fmt_proc.returncode == 0 and fmt_proc.stdout:
                 formatted[name] = fmt_proc.stdout
 
         gosec_proc = _run_streaming(
-            [
-                "podman", "exec", "--workdir", _REMOTE_WS, self._name,
-                _GOSEC_BIN, "-fmt=json", "./...",
-            ],
+            _podman_exec(_GOSEC_BIN, "-nosec", "-fmt=json", "./..."),
             timeout=_timeout,
         )
         gosec_output = gosec_proc.stdout or gosec_proc.stderr
@@ -141,23 +138,17 @@ class GoRunner(PodmanRunner):
         # finds an unchecked error return; revive needs -set_exit_status or it
         # always exits 0 regardless of findings.
         errcheck_proc = _run_streaming(
-            ["podman", "exec", "--workdir", _REMOTE_WS, self._name, _ERRCHECK_BIN, "./..."],
+            _podman_exec(_ERRCHECK_BIN, "./..."),
             timeout=_timeout,
         )
         revive_proc = _run_streaming(
-            [
-                "podman", "exec", "--workdir", _REMOTE_WS, self._name,
-                _REVIVE_BIN, "-set_exit_status", "-config", "/etc/revive.toml", "./...",
-            ],
+            _podman_exec(_REVIVE_BIN, "-set_exit_status", "-config", "/etc/revive.toml", "./..."),
             timeout=_timeout,
         )
 
-        passed = (
-            vet_proc.returncode == 0
-            and test_proc.returncode == 0
-            and errcheck_proc.returncode == 0
-            and revive_proc.returncode == 0
-        )
+        directives = revive_directives(files)
+        blocking_checks = (vet_proc, test_proc, errcheck_proc, revive_proc)
+        passed = all(proc.returncode == 0 for proc in blocking_checks) and not directives
         stdout = test_proc.stdout
         if vet_proc.returncode != 0:
             stdout = f"go vet failed:\n{vet_proc.stdout}\n\n{stdout}"
@@ -165,6 +156,11 @@ class GoRunner(PodmanRunner):
             stdout = f"{stdout}\n\nerrcheck failed (unchecked error return):\n{errcheck_proc.stdout or errcheck_proc.stderr}"
         if revive_proc.returncode != 0:
             stdout = f"{stdout}\n\nrevive failed (lint):\n{revive_proc.stdout or revive_proc.stderr}"
+        if directives:
+            stdout = (
+                f"{stdout}\n\nlint suppression not allowed (revive directives):\n"
+                + "\n".join(directives)
+            )
         stderr = "\n".join(
             s for s in (vet_proc.stderr, test_proc.stderr, errcheck_proc.stderr, revive_proc.stderr) if s
         )
@@ -202,3 +198,18 @@ def _parse_gosec(raw: str) -> tuple[int, int, int]:
     except (json.JSONDecodeError, TypeError, AttributeError):
         pass
     return high, medium, low
+
+
+def revive_directives(files: dict[str, str]) -> list[str]:
+    """Return revive directives from non-test Go source files."""
+    directives = []
+    for name, content in files.items():
+        if not name.endswith(".go") or name.endswith("_test.go"):
+            continue
+        for line_number, line in enumerate(content.splitlines(), start=1):
+            is_directive = any(
+                marker in line for marker in ("revive:disable", "revive:enable")
+            )
+            if is_directive:
+                directives.append(f"{name}:{line_number}: {line.strip()}")
+    return directives
