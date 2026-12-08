@@ -244,7 +244,7 @@ We believe:
 ```
 acezero/
 ├── acezero/                # The package
-│   ├── agents/             # Language pods (Python, TypeScript, Go, simulation), TDD cycle runner, sandbox
+│   ├── agents/             # Language pods (Python, TypeScript, Go, Rust, simulation), TDD cycle runner, sandbox
 │   ├── analytics/          # Token efficiency and cost/quality analysis
 │   ├── audit/              # Hash-chained local audit trail (SQLite)
 │   ├── cli/                # The `ace` command
