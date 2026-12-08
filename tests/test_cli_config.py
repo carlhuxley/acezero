@@ -279,6 +279,22 @@ def test_sandbox_layout_defaults_flat_and_rejects_unknown(tmp_path):
         ProjectConfig.load(tmp_path)
 
 
+def test_sandbox_source_packages_read_from_yaml(tmp_path):
+    (tmp_path / ".ace").mkdir()
+    (tmp_path / ".ace" / "config.yaml").write_text(
+        "sandbox_layout: package\nsandbox_source_packages: [corepkg]\n"
+    )
+    assert ProjectConfig.load(tmp_path).sandbox_source_packages == ["corepkg"]
+
+
+def test_sandbox_source_packages_default_empty_and_need_package_layout(tmp_path):
+    assert ProjectConfig.load(tmp_path).sandbox_source_packages == []
+    (tmp_path / ".ace").mkdir()
+    (tmp_path / ".ace" / "config.yaml").write_text("sandbox_source_packages: [corepkg]\n")
+    with pytest.raises(ValueError, match="sandbox_source_packages needs sandbox_layout: package"):
+        ProjectConfig.load(tmp_path)
+
+
 def test_src_dir_read_from_yaml(tmp_path):
     (tmp_path / "acezero").mkdir()
     (tmp_path / "src").mkdir()
