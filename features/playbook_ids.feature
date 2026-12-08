@@ -179,10 +179,71 @@
 # token_budget_per_section on the manager. For [R5], make json.dump raise
 # after writing part of the output.
 
+#
+# ---------------------------------------------------------------------------
+# Part 3 (spec 2026-12-07): a section full of proven bullets still learns.
+# To build only its scenarios:
+#   ace tdd --feature features/playbook_ids.feature \
+#     --impl acezero/playbook/manager.py --test tests/test_playbook_eviction.py \
+#     --scenario "A full section of proven bullets evicts its least proven one" \
+#     --scenario "Unproven bullets are still evicted before proven ones" \
+#     --scenario "A curated bullet is never evicted" \
+#     --scenario "A section of curated bullets refuses the new bullet" \
+#     --scenario "Evicting a proven bullet is audited with its counts" \
+#     --model openrouter/openai/gpt-6-luna-pro
+#
+# Today (checked 2026-12-07): _make_room evicts only bullets that
+# acezero.utils.curated_rules.evictable allows: not curated, and
+# helpful_count <= harmful_count. helpful_count only grows, so one helpful
+# mark makes a bullet permanent. In a long-lived playbook (budget 10000
+# tokens a section) code_snippets holds 109 bullets, all proven, and
+# test_assertion_rules 126, 119 proven; three builds dropped 10 new bullets
+# with "No room in section ... even after evicting every unproven bullet".
+#
+# 3. PlaybookManager._make_room (acezero/playbook/manager.py):
+#   [R6] Every bullet in the section that is not curated (CURATED_TAG), not
+#        superseded by the delta and not added earlier in the same
+#        apply_delta call is a candidate. Candidates are evicted in today's
+#        order, lowest first: helpful_count - harmful_count, then
+#        confidence_score, then last_used (created_at when unset). So
+#        unproven and net-harmful bullets still go first, and a proven
+#        bullet goes only when they cannot make room.
+#   [R7] Curated bullets are never evicted. When the new bullet cannot fit
+#        even after every candidate is gone, nothing is evicted, the bullet
+#        is skipped, and the warning reads
+#          "No room in section '<section>' (token budget <budget>) even
+#           after evicting every uncurated bullet; skipping new bullet"
+#   [R8] A proven bullet's eviction is audited as an unproven one's is
+#        (_emit_eviction: PLAYBOOK_BULLET_EVICTED with its helpful_count
+#        and harmful_count, reason "section token budget").
+#   Unchanged: evict_when_full False evicts nothing; a bullet larger than
+#   the whole budget evicts nothing; acezero.utils.curated_rules.evictable
+#   keeps its meaning (other readers use it).
+#
+# Not in scope: reporting a skipped bullet in the cycle summary; decaying
+# helpful_count; merging a new lesson into its closest bullet; a reserved
+# share of the budget for unproven bullets (a section of proven bullets
+# now keeps one slot for newcomers, which the next newcomer takes unless
+# the first has proven itself by then).
+#
+# Testing strategy for part 3: tests/test_playbook_eviction.py. A
+# PlaybookManager(storage_path=str(tmp_path / "playbooks")) with
+# token_budget_per_section = 10 (40 characters) and
+# get_or_create_playbook("pb1"). Bullets are 20-character strings ("a" *
+# 20) added with add_bullet("pb1", BulletCreate(section="troubleshooting",
+# content=..., tags=[...])), marked with update_bullet_feedback("pb1", id,
+# "helpful"), and the new one is apply_delta("pb1",
+# [DeltaBullet(content="c" * 20, section="troubleshooting")]). Patch
+# acezero.playbook.manager.get_embedding_service with a stub whose
+# embed_text returns [0.0]. Read the section back with
+# get_section_bullets("pb1", "troubleshooting"); audit with
+# manager.audit_client = MagicMock(); the warning with caplog on logger
+# "acezero.playbook.manager".
+
 Feature: The playbook never reuses an ID or loses a rule
   As ACE
-  I want IDs never reissued, removed rules archived and each build's changes journaled
-  So that a bad build's lessons can be rolled back and nothing a rule ever said is lost
+  I want IDs never reissued, removed rules archived, each build's changes journaled and full sections still learning
+  So that a bad build's lessons can be rolled back, nothing a rule ever said is lost and new lessons are not refused
 
   Scenario: The counter starts from the metadata
     Given a playbook JSON whose "metadata" has "highest_issued_id": 2866 and whose highest bullet is ctx-02800
@@ -304,3 +365,38 @@ Feature: The playbook never reuses an ID or loses a rule
     Then the exception propagates
     And "acezero.json" has the same bytes as before
     And there is no ".acezero.json.tmp" in the playbooks directory
+
+  @rule-R6
+  Scenario: A full section of proven bullets evicts its least proven one
+    Given section "troubleshooting" holds "a" * 20 marked helpful three times and "b" * 20 marked helpful once, filling its 40-character budget
+    When apply_delta adds "c" * 20 to "troubleshooting"
+    Then apply_delta returns one bullet with content "c" * 20
+    And the section holds the "a" * 20 bullet and then the new bullet
+
+  @rule-R6
+  Scenario: Unproven bullets are still evicted before proven ones
+    Given section "troubleshooting" holds "a" * 20 with no feedback and "b" * 20 marked helpful once, filling its 40-character budget
+    When apply_delta adds "c" * 20 to "troubleshooting"
+    Then the section holds the "b" * 20 bullet and then the new bullet
+
+  @rule-R7
+  Scenario: A curated bullet is never evicted
+    Given section "troubleshooting" holds "a" * 20 tagged "curated" with no feedback and "b" * 20 marked helpful twice, filling its 40-character budget
+    When apply_delta adds "c" * 20 to "troubleshooting"
+    Then the section holds the "a" * 20 bullet and then the new bullet
+
+  @rule-R7
+  Scenario: A section of curated bullets refuses the new bullet
+    Given section "troubleshooting" holds "a" * 20 and "b" * 20, both tagged "curated", filling its 40-character budget
+    When apply_delta adds "c" * 20 to "troubleshooting"
+    Then apply_delta returns an empty list
+    And the section still holds the "a" * 20 and "b" * 20 bullets in that order
+    And a warning is logged: "No room in section 'troubleshooting' (token budget 10) even after evicting every uncurated bullet; skipping new bullet"
+
+  @rule-R8
+  Scenario: Evicting a proven bullet is audited with its counts
+    Given section "troubleshooting" holds "a" * 20 marked helpful three times and "b" * 20 marked helpful twice, filling its 40-character budget
+    And the manager's audit_client is a MagicMock
+    When apply_delta adds "c" * 20 to "troubleshooting"
+    Then audit_client.emit_simple is called once with event_type PLAYBOOK_BULLET_EVICTED
+    And its payload has the "b" * 20 bullet's id, "helpful_count": 2, "harmful_count": 0 and "reason": "section token budget"
