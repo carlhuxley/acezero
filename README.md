@@ -13,8 +13,8 @@ You describe behaviour in a Gherkin `.feature` file. For each scenario,
 a playbook (LEARN), so the next build starts with that lesson. Only code
 that passes in the sandbox is written to your project.
 
-**Status:** alpha (0.1.0). Python projects are the main target; TypeScript
-and Go pods exist and are less mature.
+**Status:** alpha (0.1.0). Python projects are the main target; TypeScript,
+Go and Rust pods exist and are less mature.
 
 ## What it guarantees, and what it doesn't
 
