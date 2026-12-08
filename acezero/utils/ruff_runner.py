@@ -21,15 +21,18 @@ def _ruff(project_root: Path) -> str | None:
     return str(local) if local.is_file() else shutil.which("ruff")
 
 
-def run_ruff(project_root, rel_path, code, *, fix=False):
+def run_ruff(project_root, rel_path, code, *, fix=False, select=()):
     """(findings, code after safe fixes) for code as rel_path, or None when
     the project has no ruff or it cannot run. Without fix, the code comes
-    back unchanged."""
+    back unchanged. select, when given, replaces the project's rule
+    selection for this run (features/lint_feedback.feature part 2)."""
     ruff = _ruff(Path(project_root))
     if ruff is None:
         return None
     cmd = [ruff, "check", "--output-format", "concise", "--no-cache",
-           *(["--fix"] if fix else []), "--stdin-filename", str(rel_path), "-"]
+           *(["--fix"] if fix else []),
+           *(["--select", ",".join(select)] if select else []),
+           "--stdin-filename", str(rel_path), "-"]
     try:
         result = subprocess.run(
             cmd, input=code, capture_output=True, text=True, cwd=project_root, timeout=60,

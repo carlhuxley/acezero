@@ -99,10 +99,88 @@
 # Import as:
 #   from acezero.utils.lint_feedback import explicit_imports, lint_prompt, parse_ruff_concise
 
+#
+# ---------------------------------------------------------------------------
+# Part 2 (spec 2026-12-08): the end of a build reports the docstrings it
+# left missing.
+# Build only its scenarios with:
+#   ace tdd --feature features/lint_feedback.feature
+#     --impl acezero/utils/lint_feedback.py
+#     --test tests/test_docstring_lint.py
+#     --scenario "The docstring rules"
+#     --scenario "Lines the build touched [example 1]"
+#     --scenario "Lines the build touched [example 2]"
+#     --scenario "Lines the build touched [example 3]"
+#     --scenario "Lines the build touched [example 4]"
+#     --scenario "Lines the build touched [example 5]"
+#     --scenario "A new file reports every missing docstring"
+#     --scenario "An existing file reports only what the build touched"
+#     --scenario "A docstring the build removed is reported"
+#     --scenario "An untouched file reports nothing"
+#     --model openrouter/openai/gpt-6-luna-pro
+#
+# Today (checked 2026-12-08): GREEN can drop docstrings when it rewrites
+# code, and nothing in a build notices. The end-of-build lint pass runs the
+# project's own ruff selection, and ACEZero's has no pydocstyle rules, so
+# a missing docstring is never reported. Enabling the D rules for the whole
+# project isn't an option: `ruff check acezero --select D100,D101,D102,D103`
+# finds 208, and all of D100-D107 find 286. A rebuilt rust_language_pod.py had 8 gaps (D100-D107) that
+# its first build hadn't; go_language_pod.py has 6.
+#
+# ruff reports D100 on line 1 and D101-D107 on the line of the class or
+# def. So a missing docstring the build is responsible for is one on a line
+# the build changed, or on the line just before lines it removed (a
+# stripped docstring leaves its def line unchanged).
+#
+# 2. Pure functions, also in acezero/utils/lint_feedback.py (stdlib only;
+#    difflib joins ast and re):
+#   [R1] DOCSTRING_CODES = ("D100", "D101", "D102", "D103", "D104",
+#        "D105", "D106", "D107").
+#   [R2] touched_lines(before, after) -> set[int]: the 1-based line numbers
+#        of after that differ from before. Both are split with splitlines()
+#        and compared with difflib.SequenceMatcher(None, before_lines,
+#        after_lines, autojunk=False).get_opcodes(): "replace" and "insert"
+#        give lines j1 + 1 through j2; "delete" gives line j1 (the line just
+#        before the removed ones), or 1 when j1 is 0; "equal" gives none.
+#   [R3] new_docstring_findings(findings, before, after) -> list[dict]: the
+#        findings (parse_ruff_concise dicts, returned unchanged and in
+#        order) whose "code" is in DOCSTRING_CODES and, when before is not
+#        None, whose "line" is in touched_lines(before, after). With before
+#        None (a file the build created) every docstring finding is kept.
+#
+# Glue, by hand after the build:
+#   - acezero/utils/ruff_runner.py: run_ruff gains a keyword select:
+#     Sequence[str] = (); when given it adds `--select <codes joined with
+#     ",">` (replacing the project's selection for that run).
+#   - ProjectConfig.lint_docstrings (.ace/config.yaml `lint_docstrings:
+#     true`, default false).
+#   - _finish_build_files, when config.lint_docstrings: after the safe
+#     fixes, each of the build's .py files that exists and is not a test
+#     file (not under config.test_dir, and not named test_*.py or
+#     *_test.py) is checked with run_ruff(..., select=DOCSTRING_CODES), and
+#     new_docstring_findings(findings, before.get(key) when before is not
+#     None, else None, its text) joins the findings left, printed and
+#     recorded like the rest.
+#   - ACEZero's own .ace/config.yaml sets lint_docstrings: true.
+#   - Tests: tests/test_lint_feedback_wiring.py, by hand.
+#
+# Answers to the issue's open questions: off by default, turned on per
+# project (a project may not want docstrings); implementation files only
+# (tests don't need D103).
+#
+# Not here: showing these findings to REFACTOR during the build (the
+# lint_in_cycle advice); failing a build on them; other languages.
+#
+# Testing strategy for part 2: tests/test_docstring_lint.py, importing
+#   from acezero.utils.lint_feedback import DOCSTRING_CODES, new_docstring_findings, touched_lines
+# Findings are dicts {"path": "m.py", "line": <n>, "col": 1, "code":
+# <code>, "message": <message>, "fixable": False}. Assert exact sets and
+# exact lists of dicts. Never runs ruff.
+
 Feature: Lint feedback during the build and safe fixes at its end
   As ACE
   I want ruff's findings shown to REFACTOR and its safe fixes applied when a build ends
-  So that a build's output passes the project's lint, rather than failing it at commit
+  So that a build's output passes the project's lint, rather than failing it at commit, and its missing docstrings are reported
 
   Scenario: ruff's concise output is parsed into findings
     When parse_ruff_concise is called with output="acezero/utils/x.py:1:8: F401 [*] `os` imported but unused\nsrc/utils/x.py:2:1: F403 `from m import *` used; unable to detect undefined names\nsrc/utils/x.py:5:17: B905 `zip()` without an explicit `strict=` parameter\nFound 3 errors.\n[*] 1 fixable with the `--fix` option.\n"
@@ -154,3 +232,44 @@ Feature: Lint feedback during the build and safe fixes at its end
       | "if True:\n    from src.calc import *\n\n\ndef test_a():\n    assert add(1, 2) == 3\n" | "def add(a, b):\n    return a + b\n" |
       | "from src.calc import *\n\n\ndef test_a(:\n" | "def add(a, b):\n    return a + b\n" |
       | "from src.calc import *\n\n\ndef test_a():\n    assert add(1, 2) == 3\n" | "def add(a, b:\n" |
+
+  @rule-R1
+  Scenario: The docstring rules
+    Then DOCSTRING_CODES == ("D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107")
+
+  @rule-R2
+  Scenario Outline: Lines the build touched
+    When touched_lines is called with before=<before> and after=<after>
+    Then the result is <lines>
+
+    Examples:
+      | before | after | lines |
+      | "class A:\n    \"\"\"A.\"\"\"\n\n    def old(self):\n        return 1\n" | "class A:\n    \"\"\"A.\"\"\"\n\n    def old(self):\n        return 1\n\n    def new(self):\n        return 2\n" | {6, 7, 8} |
+      | "def f():\n    \"\"\"Doc.\"\"\"\n    return 1\n" | "def f():\n    return 1\n" | {1} |
+      | "\"\"\"Mod.\"\"\"\nX = 1\n" | "X = 1\n" | {1} |
+      | "def f():\n    return 1\n" | "def f():\n    return 1\n" | set() |
+      | "" | "a = 1\nb = 2\n" | {1, 2} |
+
+  @rule-R3
+  Scenario: A new file reports every missing docstring
+    Given findings [{"path": "m.py", "line": 3, "col": 1, "code": "E501", "message": "Line too long (99 > 88)", "fixable": False}, {"path": "m.py", "line": 1, "col": 1, "code": "D103", "message": "Missing docstring in public function", "fixable": False}, {"path": "m.py", "line": 7, "col": 1, "code": "D102", "message": "Missing docstring in public method", "fixable": False}]
+    When new_docstring_findings is called with those findings, before=None and after="x = 1\n"
+    Then the result is [{"path": "m.py", "line": 1, "col": 1, "code": "D103", "message": "Missing docstring in public function", "fixable": False}, {"path": "m.py", "line": 7, "col": 1, "code": "D102", "message": "Missing docstring in public method", "fixable": False}]
+
+  @rule-R3
+  Scenario: An existing file reports only what the build touched
+    Given findings [{"path": "m.py", "line": 4, "col": 1, "code": "D102", "message": "Missing docstring in public method", "fixable": False}, {"path": "m.py", "line": 7, "col": 1, "code": "D102", "message": "Missing docstring in public method", "fixable": False}]
+    When new_docstring_findings is called with those findings, before="class A:\n    \"\"\"A.\"\"\"\n\n    def old(self):\n        return 1\n" and after="class A:\n    \"\"\"A.\"\"\"\n\n    def old(self):\n        return 1\n\n    def new(self):\n        return 2\n"
+    Then the result is [{"path": "m.py", "line": 7, "col": 1, "code": "D102", "message": "Missing docstring in public method", "fixable": False}]
+
+  @rule-R3
+  Scenario: A docstring the build removed is reported
+    Given findings [{"path": "m.py", "line": 1, "col": 1, "code": "D103", "message": "Missing docstring in public function", "fixable": False}]
+    When new_docstring_findings is called with those findings, before="def f():\n    \"\"\"Doc.\"\"\"\n    return 1\n" and after="def f():\n    return 1\n"
+    Then the result is [{"path": "m.py", "line": 1, "col": 1, "code": "D103", "message": "Missing docstring in public function", "fixable": False}]
+
+  @rule-R3
+  Scenario: An untouched file reports nothing
+    Given findings [{"path": "m.py", "line": 1, "col": 1, "code": "D103", "message": "Missing docstring in public function", "fixable": False}]
+    When new_docstring_findings is called with those findings, before="def f():\n    return 1\n" and after="def f():\n    return 1\n"
+    Then the result is []

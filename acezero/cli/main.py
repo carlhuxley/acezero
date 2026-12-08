@@ -1131,11 +1131,17 @@ def _finish_build_files(
     the build) becomes explicit names, then ruff's safe fixes are applied to
     the build's files. Before both, when the project sets license_header,
     the .py files the build created or took the header from are stamped
-    (before: the files' text when the build started). Returns the findings
-    left, printed here, or None when the project has no ruff or the build
-    left no file to lint."""
+    (before: the files' text when the build started). With
+    config.lint_docstrings, the build's implementation files are also
+    checked for the docstrings it left missing (part 2). Returns the
+    findings left, printed here, or None when the project has no ruff or
+    the build left no file to lint."""
     from acezero.utils.license_header import should_stamp, stamp
-    from acezero.utils.lint_feedback import explicit_imports
+    from acezero.utils.lint_feedback import (
+        DOCSTRING_CODES,
+        explicit_imports,
+        new_docstring_findings,
+    )
     from acezero.utils.ruff_runner import run_ruff
 
     # features/license_header_stamp.feature: first, so ruff and the
@@ -1174,6 +1180,12 @@ def _finish_build_files(
         findings, fixed = result
         if fixed and fixed != code:
             path.write_text(fixed)
+        if config.lint_docstrings and _is_implementation_file(config, key, path):
+            final = path.read_text()
+            docs = run_ruff(config.project_root, key, final, select=DOCSTRING_CODES)
+            if docs is not None:
+                prior = before.get(key) if before is not None else None
+                findings = findings + new_docstring_findings(docs[0], prior, final)
         remaining += [
             {"path": key, "line": f["line"], "code": f["code"], "message": f["message"]}
             for f in findings
@@ -1184,6 +1196,19 @@ def _finish_build_files(
     for f in remaining:
         print(f"    {f['path']}:{f['line']}: {f['code']} {f['message']}")
     return remaining
+
+
+def _is_implementation_file(config, key: str, path: Path) -> bool:
+    """A .py file of the build that is not a test: not under the test
+    directory, and not named test_*.py or *_test.py."""
+    name = Path(key).name
+    if not name.endswith(".py") or name.startswith("test_") or name.endswith("_test.py"):
+        return False
+    try:
+        path.resolve().relative_to(Path(config.test_dir).resolve())
+    except ValueError:
+        return True
+    return False
 
 
 def _recheck_lint_fixes(

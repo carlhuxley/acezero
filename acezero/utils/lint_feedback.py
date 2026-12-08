@@ -1,15 +1,19 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
-"""Lint feedback: ruff's findings parsed for REFACTOR's prompt, and the
-end-of-build replacement of the pod's star import with explicit names.
+"""Lint feedback: ruff's findings parsed for REFACTOR's prompt, the
+end-of-build replacement of the pod's star import with explicit names, and
+the missing docstrings a build is responsible for (part 2).
 
 Spec: features/lint_feedback.feature. Pure and stdlib only; run_ruff
 (acezero/utils/ruff_runner.py), the pod and _build_feature apply it.
 """
 
 import ast
+import difflib
 import re
+
+DOCSTRING_CODES = ("D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107")
 
 _FINDING = re.compile(
     r"^(?P<path>[^:]+):(?P<line>\d+):(?P<col>\d+): (?P<code>[A-Z]+[0-9]+) (?P<message>.+)$"
@@ -106,3 +110,34 @@ def explicit_imports(test_code, module_name, module_source):
             lines[node.lineno - 1] = f"from {module_name} import {', '.join(names)}\n" if names else ""
             return "".join(lines)
     return test_code
+
+
+def touched_lines(before, after):
+    """The 1-based line numbers of after that differ from before: lines
+    replaced or inserted, and the line just before lines removed (line 1
+    when they were at the top), so a stripped docstring marks its def."""
+    touched = set()
+    matcher = difflib.SequenceMatcher(
+        None, before.splitlines(), after.splitlines(), autojunk=False,
+    )
+    for operation, _, _, after_start, after_end in matcher.get_opcodes():
+        if operation in ("replace", "insert"):
+            touched.update(range(after_start + 1, after_end + 1))
+        elif operation == "delete":
+            touched.add(after_start if after_start > 0 else 1)
+    return touched
+
+
+def new_docstring_findings(findings, before, after):
+    """The docstring findings (DOCSTRING_CODES) the build is responsible
+    for: all of them when before is None (a file the build created),
+    otherwise those on a line touched_lines(before, after) gives."""
+    changed_lines = None if before is None else touched_lines(before, after)
+    docstring_findings = []
+    for finding in findings:
+        if finding["code"] not in DOCSTRING_CODES:
+            continue
+        if changed_lines is not None and finding["line"] not in changed_lines:
+            continue
+        docstring_findings.append(finding)
+    return docstring_findings
