@@ -96,6 +96,11 @@ class ProjectConfig:
     # harness base (sandbox_image_builder) -- e.g. ACE's own sqlalchemy.
     sandbox_layout: str = "flat"
     sandbox_packages: list[str] = field(default_factory=list)
+    # Installed packages the project builds on but doesn't contain (e.g. one
+    # installed editable from another repository): the pod stages their .py
+    # files next to the source tree (features/edit_file_staging.feature
+    # part 2). Package layout only.
+    sandbox_source_packages: list[str] = field(default_factory=list)
     import_allow: list[str] = field(default_factory=list)
     allowed_packages: list[str] = field(default_factory=list)
     # the module run as `python <entry>.py`. When set, `ace
@@ -154,6 +159,9 @@ class ProjectConfig:
             raise ValueError(
                 f"sandbox_layout must be 'flat' or 'package', got {sandbox_layout!r}"
             )
+        sandbox_source_packages = _str_list(raw.get("sandbox_source_packages"))
+        if sandbox_source_packages and sandbox_layout != "package":
+            raise ValueError("sandbox_source_packages needs sandbox_layout: package")
         # features/license_header_stamp.feature: stamped onto the .py files
         # a build creates; refused here, not mid-build, when unusable.
         license_header = raw.get("license_header")
@@ -237,6 +245,7 @@ class ProjectConfig:
             dream_engine=dream_engine,
             sandbox_layout=sandbox_layout,
             sandbox_packages=_str_list(raw.get("sandbox_packages")),
+            sandbox_source_packages=sandbox_source_packages,
             import_allow=import_allow,
             allowed_packages=allowed_packages,
             entry=entry,

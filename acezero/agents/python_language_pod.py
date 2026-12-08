@@ -96,6 +96,7 @@ class PythonLanguagePod:
         lint_in_cycle: bool = False,
         src_dir: Path | None = None,
         import_allow: Iterable[str] = (),
+        source_packages: Iterable[Path] = (),
     ) -> None:
         self.last_phase_files: dict[str, str] | None = None
         self.last_gates: list[dict[str, object]] = []
@@ -114,6 +115,7 @@ class PythonLanguagePod:
         # project's configured source root); defaults to <project>/src.
         self._package_layout = package_layout
         self._src_dir = Path(src_dir) if src_dir is not None else Path(project_root) / "src"
+        self._source_packages = tuple(Path(path) for path in source_packages)
         self._orchestrator = orchestrator
         self._project_root = project_root
         # Every LLM client this pod uses is wrapped by one meter
@@ -1299,14 +1301,24 @@ class PythonLanguagePod:
     def _package_files(self, exclude: set[str]) -> dict[str, str]:
         """Package layout: the whole source-root tree (every .py, __init__.py
         included, so `src.*` / `<pkg>.*` imports resolve) plus
-        tests/conftest.py, keyed by project-relative path. Attempt archives
-        and caches are skipped."""
+        tests/conftest.py, keyed by project-relative path, and each of
+        source_packages under its own name (features/edit_file_staging.feature
+        part 2); a project file wins a clash. Attempt archives and caches are
+        skipped."""
         root = Path(self._project_root)
+        files: dict[str, str] = {}
+        for package_dir in self._source_packages:
+            for path in sorted(package_dir.rglob("*.py")):
+                if "__pycache__" in path.parts or "attempts" in path.parts:
+                    continue
+                key = f"{package_dir.name}/{path.relative_to(package_dir).as_posix()}"
+                if key not in exclude:
+                    files.setdefault(key, path.read_text())
+
         candidates = sorted(self._src_dir.rglob("*.py")) if self._src_dir.is_dir() else []
         for extra in ("tests/conftest.py", "tests/__init__.py"):
             if (root / extra).is_file():
                 candidates.append(root / extra)
-        files: dict[str, str] = {}
         for path in candidates:
             if "__pycache__" in path.parts or "attempts" in path.parts:
                 continue

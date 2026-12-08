@@ -376,6 +376,7 @@ def build_agent(
         worker, config.project_root, orchestrator, use_patch_mode=config.diff_editing,
         package_layout=config.sandbox_layout == "package", lint_in_cycle=config.lint_in_cycle,
         src_dir=config.src_dir, import_allow=tuple(config.import_allow),
+        source_packages=_source_package_dirs(config.sandbox_source_packages),
     )
 
     reflector = curator = learn_gate = None
@@ -415,6 +416,24 @@ def build_agent(
         package_layout=config.sandbox_layout == "package",
         test_file=config.test_file,
     )
+
+
+def _source_package_dirs(names: list[str]) -> list[Path]:
+    """Each sandbox_source_packages name's installed package directory
+    (features/edit_file_staging.feature part 2)."""
+    import importlib
+
+    dirs: list[Path] = []
+    for name in names:
+        try:
+            package = importlib.import_module(name)
+        except ImportError:
+            package = None
+        locations = list(getattr(package, "__path__", None) or [])
+        if not locations:
+            raise ValueError(f"sandbox_source_packages: {name!r} is not an installed package")
+        dirs.append(Path(locations[0]))
+    return dirs
 
 
 def build_learn_gate(config: ProjectConfig, curator, playbook_manager, audit_client):

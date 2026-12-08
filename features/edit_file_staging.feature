@@ -83,9 +83,9 @@
 #     `sandbox_source_packages:` with _str_list; a non-empty list with
 #     sandbox_layout other than "package" raises ValueError("
 #     sandbox_source_packages needs sandbox_layout: package").
-#   - acezero/cli/factory.py: each name resolves with
-#     importlib.util.find_spec(name) to Path(spec.submodule_search_
-#     locations[0]); a name that isn't an importable package raises
+#   - acezero/cli/factory.py: each name is imported with
+#     importlib.import_module and resolves to Path(package.__path__[0]);
+#     a name that isn't an importable package raises
 #     ValueError(f"sandbox_source_packages: {name!r} is not an installed
 #     package"). The paths go to PythonLanguagePod(source_packages=...).
 #   Hand-written tests in tests/test_cli_config.py and
