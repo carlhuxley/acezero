@@ -124,7 +124,7 @@
 # project's own ruff selection, and ACEZero's has no pydocstyle rules, so
 # a missing docstring is never reported. Enabling the D rules for the whole
 # project isn't an option: `ruff check acezero --select D100,D101,D102,D103`
-# finds 214. A rebuilt rust_language_pod.py had 8 gaps (D100-D107) that
+# finds 208, and all of D100-D107 find 286. A rebuilt rust_language_pod.py had 8 gaps (D100-D107) that
 # its first build hadn't; go_language_pod.py has 6.
 #
 # ruff reports D100 on line 1 and D101-D107 on the line of the class or

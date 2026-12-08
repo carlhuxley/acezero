@@ -105,8 +105,10 @@ def test_both_refactor_prompts_carry_the_lint_section(tmp_path, prompt):
 # -- end of build --------------------------------------------------------------
 
 
-def _config(project):
-    return MagicMock(project_root=project)
+def _config(project, lint_docstrings=False):
+    return MagicMock(
+        project_root=project, test_dir=project / "tests", lint_docstrings=lint_docstrings,
+    )
 
 
 @needs_ruff
@@ -151,3 +153,64 @@ def test_a_build_with_no_files_reports_no_lint(project, capsys):
 
     assert _finish_build_files(_config(project), (project / "tests" / "test_gone.py", missing), {"src/gone.py": missing}) is None
     assert "Lint" not in capsys.readouterr().out
+
+
+# -- missing docstrings (features/lint_feedback.feature part 2) ---------------
+
+
+@needs_ruff
+def test_run_ruff_select_replaces_the_projects_rules(project):
+    findings, _ = run_ruff(project, "src/m.py", "import os\n\n\ndef f():\n    return 1\n", select=("D103",))
+    assert [(f["line"], f["code"]) for f in findings] == [(4, "D103")]
+
+
+@needs_ruff
+def test_the_end_of_a_build_reports_docstrings_it_left_missing(project, capsys):
+    impl, test = project / "src" / "m.py", project / "tests" / "test_m.py"
+    impl.write_text('"""M."""\n\n\ndef old():\n    return 1\n\n\ndef new():\n    return 2\n')
+    test.write_text("def test_a():\n    assert True\n")
+    before = {"src/m.py": '"""M."""\n\n\ndef old():\n    return 1\n', "tests/test_m.py": None}
+
+    left = _finish_build_files(
+        _config(project, lint_docstrings=True), (test, impl),
+        {"src/m.py": impl, "tests/test_m.py": test}, before=before,
+    )
+
+    assert left == [{"path": "src/m.py", "line": 8, "code": "D103",
+                     "message": "Missing docstring in public function"}]
+    assert "src/m.py:8: D103 Missing docstring in public function" in capsys.readouterr().out
+
+
+@needs_ruff
+def test_a_new_file_reports_every_missing_docstring_and_tests_are_skipped(project):
+    impl, test = project / "src" / "m.py", project / "tests" / "test_m.py"
+    impl.write_text("def f():\n    return 1\n")
+    test.write_text("def test_a():\n    assert True\n")
+
+    left = _finish_build_files(
+        _config(project, lint_docstrings=True), (test, impl),
+        {"src/m.py": impl, "tests/test_m.py": test}, before={},
+    )
+
+    assert [(f["path"], f["line"], f["code"]) for f in left] == [("src/m.py", 1, "D100"), ("src/m.py", 1, "D103")]
+
+
+@needs_ruff
+def test_docstrings_are_not_checked_when_lint_docstrings_is_off(project):
+    impl, test = project / "src" / "m.py", project / "tests" / "test_m.py"
+    impl.write_text("def f():\n    return 1\n")
+    test.write_text("def test_a():\n    assert True\n")
+
+    left = _finish_build_files(_config(project), (test, impl), {"src/m.py": impl, "tests/test_m.py": test}, before={})
+
+    assert left == []
+
+
+def test_lint_docstrings_is_read_from_yaml_and_off_by_default(tmp_path):
+    from acezero.cli.config import ProjectConfig
+
+    assert ProjectConfig.load(tmp_path).lint_docstrings is False
+    (tmp_path / ".ace").mkdir()
+    (tmp_path / ".ace" / "config.yaml").write_text("lint_docstrings: true\n")
+    assert ProjectConfig.load(tmp_path).lint_docstrings is True
+

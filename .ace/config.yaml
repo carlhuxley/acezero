@@ -29,6 +29,12 @@ diff_editing: true
 # between them before it writes code (features/cognitive_trace.feature).
 cognitive_trace: true
 
+# At the end of a build, report the docstrings (ruff D100-D107) the build
+# left missing in its implementation files (features/lint_feedback.feature
+# part 2). The project's ruff selection has no D rules: 208 gaps in
+# D100-D103 predate this.
+lint_docstrings: true
+
 # Stamped on each .py file a build creates
 # (features/license_header_stamp.feature).
 license_header:

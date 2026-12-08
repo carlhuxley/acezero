@@ -76,6 +76,10 @@ class ProjectConfig:
     # features/lint_feedback.feature: show REFACTOR ruff's findings on the
     # module each cycle (advice only; findings never fail a phase).
     lint_in_cycle: bool = False
+    # features/lint_feedback.feature part 2: at the end of a build, report
+    # the docstrings (ruff D100-D107) missing on the lines the build wrote
+    # in its implementation files. Off by default.
+    lint_docstrings: bool = False
     # existing files `ace tdd --edit` lets GREEN patch alongside the
     # feature's own implementation file (PodSpec.extra_target_files).
     # CLI-only, not read from .ace/config.yaml -- which files a coordinated
@@ -241,6 +245,7 @@ class ProjectConfig:
             cgr3_retrieval=bool(raw.get("cgr3_retrieval", False)),
             cognitive_trace=bool(raw.get("cognitive_trace", False)),
             lint_in_cycle=bool(raw.get("lint_in_cycle", False)),
+            lint_docstrings=bool(raw.get("lint_docstrings", False)),
             curator_mode=curator_mode,
             dream_engine=dream_engine,
             sandbox_layout=sandbox_layout,
