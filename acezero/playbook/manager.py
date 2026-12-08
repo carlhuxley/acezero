@@ -28,7 +28,7 @@ from acezero.storage.schemas import (
     PlaybookCreate,
     PlaybookMetadata,
 )
-from acezero.utils.curated_rules import CURATED_TAG, evictable
+from acezero.utils.curated_rules import CURATED_TAG, is_curated
 from acezero.utils.embedding import get_embedding_service
 from acezero.utils.id_generator import generate_bullet_id, generate_playbook_id
 from acezero.utils.lesson_memory import REVIEWED_TAG, cosine, tombstone_match
@@ -821,12 +821,13 @@ class PlaybookManager:
         """Evict bullets from delta.section until delta fits its token budget.
 
         Returns False (evicting nothing) when the bullet can't fit even after
-        every evictable bullet is gone. Only unproven or net-harmful bullets
-        (helpful_count <= harmful_count) that are not curated are evictable
-        (curated_rules.evictable), lowest value first:
-        net feedback, then confidence, then least recently used/created. With
-        no feedback recorded anywhere this is oldest-first, so a new lesson
-        displaces the stalest unproven one, never a proven one. Bullets
+        every uncurated bullet is gone. Curated bullets are never evicted;
+        the rest go lowest value first: net feedback, then confidence, then
+        least recently used/created. So unproven and net-harmful bullets go
+        before proven ones, and a proven bullet goes only when they cannot
+        make room (a full section of proven bullets would otherwise refuse
+        every new lesson). With no feedback recorded anywhere this is
+        oldest-first. Bullets
         delta supersedes are about to be removed anyway, so they count as
         free space, and protected_ids (added earlier in this apply_delta)
         are kept.
@@ -853,7 +854,7 @@ class PlaybookManager:
                 b for b in section
                 if b.id not in superseded
                 and b.id not in protected_ids
-                and evictable(rule_view(b))
+                and not is_curated(rule_view(b))
             ),
             key=lambda b: (
                 b.helpful_count - b.harmful_count,
@@ -871,7 +872,7 @@ class PlaybookManager:
             logger.warning(
                 f"No room in section '{delta.section}' (token budget "
                 f"{self.token_budget_per_section}) even after evicting every "
-                f"unproven bullet; skipping new bullet"
+                f"uncurated bullet; skipping new bullet"
             )
             return False
 
