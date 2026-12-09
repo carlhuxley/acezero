@@ -413,14 +413,26 @@ class PythonLanguagePod:
         if self._lint_in_cycle:
             result = run_ruff(self._project_root, rel.as_posix(), current_code)
             if result is not None:
-                findings.extend(result[0])
+                # With lint_docstrings on, docstring findings come only from
+                # the filtered run below, so a project that selects D rules
+                # sees each once, and none on code the build left alone.
+                findings.extend(
+                    f for f in result[0]
+                    if not (self._lint_docstrings and f["code"] in DOCSTRING_CODES)
+                )
 
         if self._lint_docstrings:
             result = run_ruff(
                 self._project_root, rel.as_posix(), current_code, select=DOCSTRING_CODES,
             )
             if result is not None:
-                baseline = self._docstring_baselines.get(self._key(spec.implementation_file))
+                # The refactor scope gate rejects edits to units this cycle's
+                # GREEN did not change, so advise only on this cycle's change
+                # when GREEN ran; otherwise on the build's whole change.
+                baseline = self._cycle_start_impl.get(
+                    (str(spec.implementation_file), spec.cycle_number),
+                    self._docstring_baselines.get(self._key(spec.implementation_file)),
+                )
                 findings.extend(new_docstring_findings(result[0], baseline, current_code))
 
         return lint_prompt(findings) if findings else ""
