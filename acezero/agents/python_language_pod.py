@@ -94,6 +94,7 @@ class PythonLanguagePod:
         escalation_llm_client=None,
         package_layout: bool = False,
         lint_in_cycle: bool = False,
+        lint_docstrings: bool = False,
         src_dir: Path | None = None,
         import_allow: Iterable[str] = (),
         source_packages: Iterable[Path] = (),
@@ -107,6 +108,8 @@ class PythonLanguagePod:
             blocklist=DEFAULT_BLOCKLIST - frozenset(import_allow)
         )
         self._lint_in_cycle = lint_in_cycle
+        self._lint_docstrings = lint_docstrings
+        self._docstring_baselines: dict[str, str | None] = {}
         # Package layout (.ace/config.yaml `sandbox_layout: package`): stage
         # every file under its project-relative path instead of a flat
         # basename namespace, so a package-structured project (src.* imports,
@@ -280,6 +283,7 @@ class PythonLanguagePod:
     def run_red(self, spec: PodSpec) -> PhaseResult:
         self.last_gates = []
         spec = self._with_import_path(spec)
+        self._record_docstring_baseline(spec)
         try:
             existing = spec.test_file.read_text() if spec.test_file.exists() else ""
             code = self._worker.generate_test(spec, existing_code=existing)
@@ -379,26 +383,53 @@ class PythonLanguagePod:
             error=f"RED_INVALID: {verdict.reason}\nRejected test:\n{source}",
         )
 
+    def _record_docstring_baseline(self, spec: PodSpec) -> None:
+        """Record the implementation source at the first phase that sees it."""
+        key = self._key(spec.implementation_file)
+        if key not in self._docstring_baselines:
+            path = spec.implementation_file
+            self._docstring_baselines[key] = path.read_text() if path.exists() else None
+
     def _lint_feedback(self, spec: PodSpec, current_code: str) -> str:
         """features/lint_feedback.feature: ruff's findings on the module as
-        REFACTOR advice, when lint_in_cycle is on; "" otherwise, when the
-        module is empty or clean, or when the project has no ruff."""
-        if not self._lint_in_cycle or not current_code:
+        REFACTOR advice, when lint_in_cycle is on, then the docstrings the
+        build would leave missing, when lint_docstrings is on; "" otherwise,
+        when the module is empty or clean, or when the project has no ruff."""
+        if not current_code or not (self._lint_in_cycle or self._lint_docstrings):
             return ""
-        from acezero.utils.lint_feedback import lint_prompt
+        from acezero.utils.lint_feedback import (
+            DOCSTRING_CODES,
+            lint_prompt,
+            new_docstring_findings,
+        )
         from acezero.utils.ruff_runner import run_ruff
 
         try:
             rel = Path(spec.implementation_file).resolve().relative_to(Path(self._project_root).resolve())
         except ValueError:
             rel = Path(spec.implementation_file.name)
-        result = run_ruff(self._project_root, rel.as_posix(), current_code)
-        return lint_prompt(result[0]) if result else ""
+
+        findings = []
+        if self._lint_in_cycle:
+            result = run_ruff(self._project_root, rel.as_posix(), current_code)
+            if result is not None:
+                findings.extend(result[0])
+
+        if self._lint_docstrings:
+            result = run_ruff(
+                self._project_root, rel.as_posix(), current_code, select=DOCSTRING_CODES,
+            )
+            if result is not None:
+                baseline = self._docstring_baselines.get(self._key(spec.implementation_file))
+                findings.extend(new_docstring_findings(result[0], baseline, current_code))
+
+        return lint_prompt(findings) if findings else ""
 
     def run_green(self, spec: PodSpec, *, escalate: bool = False) -> PhaseResult:
         self.last_gates = []
         self.last_phase_files = None
         spec = self._with_import_path(spec)
+        self._record_docstring_baseline(spec)
         # Repair-ceiling escalation: exactly one call per cycle sets
         # escalate=True, always after the normal GREEN retry budget is
         # already exhausted (TDDCycleRunner's own concern, not this
@@ -781,6 +812,7 @@ class PythonLanguagePod:
         self.last_gates = []
         self.last_phase_files = None
         spec = self._with_import_path(spec)
+        self._record_docstring_baseline(spec)
         test_code = spec.test_file.read_text() if spec.test_file.exists() else ""
         current_code = spec.implementation_file.read_text() if spec.implementation_file.exists() else ""
         lint = self._lint_feedback(spec, current_code)
