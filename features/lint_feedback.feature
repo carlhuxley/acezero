@@ -177,10 +177,81 @@
 # <code>, "message": <message>, "fixable": False}. Assert exact sets and
 # exact lists of dicts. Never runs ruff.
 
+#
+# ---------------------------------------------------------------------------
+# Part 3 (spec 2026-12-08): REFACTOR is shown the docstrings the build
+# would leave missing, so it adds them.
+# Build only its scenarios, into the pod, with:
+#   ace tdd --feature features/lint_feedback.feature
+#     --impl acezero/agents/python_language_pod.py
+#     --test tests/test_docstring_advice.py
+#     --scenario "REFACTOR is told about a new file's missing docstrings"
+#     --scenario "A file the build left alone gives REFACTOR no docstring advice"
+#     --scenario "Docstring advice is off by default"
+#     --scenario "Docstring advice follows the lint_in_cycle findings"
+#     --model openrouter/openai/gpt-6-luna-pro
+#
+# Today (checked 2026-12-08): part 2 reports a build's missing docstrings
+# when the build ends, and nothing writes them. REFACTOR's lint advice
+# (PythonLanguagePod._lint_feedback, lint_prompt) carries ruff's findings
+# with the project's own rule selection, only when lint_in_cycle is on,
+# and that selection has no D rules.
+#
+# 3. PythonLanguagePod (acezero/agents/python_language_pod.py):
+#   [R4] It takes a keyword lint_docstrings: bool = False.
+#   [R5] At the start of run_red, run_green and run_refactor, the pod
+#        records the implementation file's text (None when the file does
+#        not exist) under self._key(spec.implementation_file), unless that
+#        key is already recorded. So the record is the file as it was when
+#        the build's first phase ran.
+#   [R6] _lint_feedback(spec, current_code) gives REFACTOR
+#        lint_prompt(findings), where findings are, in this order: when
+#        lint_in_cycle is on, run_ruff(project_root, rel, current_code)'s
+#        findings (today's); then, when lint_docstrings is on,
+#        new_docstring_findings(run_ruff(project_root, rel, current_code,
+#        select=DOCSTRING_CODES)'s findings, the recorded text,
+#        current_code). A run_ruff that returns None adds nothing; "" when
+#        there are no findings or current_code is "". rel is today's
+#        (the implementation file relative to the project root, else its
+#        name). Both REFACTOR prompts carry it, as today; it stays advice
+#        and never fails a phase.
+#
+# Glue, by hand after the build: acezero/cli/factory.py passes
+# lint_docstrings=config.lint_docstrings to PythonLanguagePod.
+#
+# lint_docstrings alone turns this on, not lint_in_cycle: a project can
+# want docstring advice without the rest of ruff's findings (ACEZero leaves
+# lint_in_cycle off).
+#
+# Not here: --edit files' docstrings during the build (part 2 reports
+# them at the end); GREEN's prompt; failing a phase on a missing docstring.
+#
+# Testing strategy for part 3: tests/test_docstring_advice.py. A
+# package-layout project under tmp_path: src/__init__.py "", tests/, and
+# src/calc.py written per scenario. worker = MagicMock() with
+# worker.llm_client = MagicMock(); worker.generate_test returns
+# "def test_add():\n    assert True\n"; worker.generate_refactor returns
+# the implementation's text unchanged (side_effect=lambda spec,
+# current_code, lint: current_code). orchestrator = MagicMock() whose pulse
+# returns PhaseResult(passed=False, output="1 failed") for RED and
+# PhaseResult(passed=True, output="1 passed") after. The pod is
+# PythonLanguagePod(worker, tmp_path, orchestrator, package_layout=True,
+# use_patch_mode=False, src_dir=tmp_path / "src", ...); the spec is
+# PodSpec(feature_requirement="Add", test_file=tmp_path / "tests" /
+# "test_calc.py", implementation_file=tmp_path / "src" / "calc.py",
+# cycle_number=1). "acezero.utils.ruff_runner.run_ruff" is patched (by
+# that string) with fake(project_root, rel_path, code, *, fix=False,
+# select=()) returning (DOCS if select else OTHER, code) and recording
+# select. DOCS is [{"path": "src/calc.py", "line": 1, "col": 1, "code":
+# "D103", "message": "Missing docstring in public function", "fixable":
+# False}]; OTHER is [{"path": "src/calc.py", "line": 1, "col": 1, "code":
+# "F401", "message": "`os` imported but unused", "fixable": True}]. The
+# advice is worker.generate_refactor.call_args.kwargs["lint"].
+
 Feature: Lint feedback during the build and safe fixes at its end
   As ACE
   I want ruff's findings shown to REFACTOR and its safe fixes applied when a build ends
-  So that a build's output passes the project's lint, rather than failing it at commit, and its missing docstrings are reported
+  So that a build's output passes the project's lint, rather than failing it at commit, and its missing docstrings are reported and added
 
   Scenario: ruff's concise output is parsed into findings
     When parse_ruff_concise is called with output="acezero/utils/x.py:1:8: F401 [*] `os` imported but unused\nsrc/utils/x.py:2:1: F403 `from m import *` used; unable to detect undefined names\nsrc/utils/x.py:5:17: B905 `zip()` without an explicit `strict=` parameter\nFound 3 errors.\n[*] 1 fixable with the `--fix` option.\n"
@@ -273,3 +344,30 @@ Feature: Lint feedback during the build and safe fixes at its end
     Given findings [{"path": "m.py", "line": 1, "col": 1, "code": "D103", "message": "Missing docstring in public function", "fixable": False}]
     When new_docstring_findings is called with those findings, before="def f():\n    return 1\n" and after="def f():\n    return 1\n"
     Then the result is []
+
+  @rule-R4
+  @rule-R5
+  @rule-R6
+  Scenario: REFACTOR is told about a new file's missing docstrings
+    Given src/calc.py does not exist and the pod has lint_docstrings=True
+    When run_red runs, then src/calc.py is written as "def add(a, b):\n    return a + b\n", then run_refactor runs
+    Then the advice is "Lint findings (ruff) in the module; fix each one without changing behaviour:\n- line 1: D103 Missing docstring in public function"
+
+  @rule-R5
+  @rule-R6
+  Scenario: A file the build left alone gives REFACTOR no docstring advice
+    Given src/calc.py is "def add(a, b):\n    return a + b\n" and the pod has lint_docstrings=True
+    When run_red runs, then run_refactor runs with src/calc.py unchanged
+    Then the advice is ""
+
+  @rule-R4
+  Scenario: Docstring advice is off by default
+    Given src/calc.py does not exist and the pod is built without lint_docstrings or lint_in_cycle
+    When run_red runs, then src/calc.py is written as "def add(a, b):\n    return a + b\n", then run_refactor runs
+    Then the advice is "" and run_ruff was never called
+
+  @rule-R6
+  Scenario: Docstring advice follows the lint_in_cycle findings
+    Given src/calc.py does not exist and the pod has lint_docstrings=True and lint_in_cycle=True
+    When run_red runs, then src/calc.py is written as "def add(a, b):\n    return a + b\n", then run_refactor runs
+    Then the advice is "Lint findings (ruff) in the module; fix each one without changing behaviour:\n- line 1: F401 `os` imported but unused\n- line 1: D103 Missing docstring in public function"
