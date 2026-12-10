@@ -207,10 +207,16 @@
 #   [R6] _lint_feedback(spec, current_code) gives REFACTOR
 #        lint_prompt(findings), where findings are, in this order: when
 #        lint_in_cycle is on, run_ruff(project_root, rel, current_code)'s
-#        findings (today's); then, when lint_docstrings is on,
+#        findings (today's), less those whose code is in DOCSTRING_CODES
+#        when lint_docstrings is also on; then, when lint_docstrings is on,
 #        new_docstring_findings(run_ruff(project_root, rel, current_code,
-#        select=DOCSTRING_CODES)'s findings, the recorded text,
-#        current_code). A run_ruff that returns None adds nothing; "" when
+#        select=DOCSTRING_CODES)'s findings, baseline, current_code), where
+#        baseline is the text this cycle's GREEN started from
+#        (self._cycle_start_impl[(str(implementation_file), cycle_number)])
+#        when GREEN ran this cycle, else the recorded text. The refactor
+#        scope gate rejects edits to units this cycle's GREEN did not
+#        change, so advice on an earlier cycle's code would cost REFACTOR
+#        its whole change. A run_ruff that returns None adds nothing; "" when
 #        there are no findings or current_code is "". rel is today's
 #        (the implementation file relative to the project root, else its
 #        name). Both REFACTOR prompts carry it, as today; it stays advice
@@ -371,3 +377,15 @@ Feature: Lint feedback during the build and safe fixes at its end
     Given src/calc.py does not exist and the pod has lint_docstrings=True and lint_in_cycle=True
     When run_red runs, then src/calc.py is written as "def add(a, b):\n    return a + b\n", then run_refactor runs
     Then the advice is "Lint findings (ruff) in the module; fix each one without changing behaviour:\n- line 1: F401 `os` imported but unused\n- line 1: D103 Missing docstring in public function"
+
+  @rule-R6
+  Scenario: Docstring advice covers only this cycle's GREEN change
+    Given src/calc.py does not exist and the pod has lint_docstrings=True
+    When run_red runs for cycle 1, then src/calc.py is written as "def add(a, b):\n    return a + b\n", then run_red and run_green run for cycle 2 with GREEN writing "def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a - b\n", then run_refactor runs for cycle 2, and ruff reports D103 on lines 1 and 5
+    Then the advice is "Lint findings (ruff) in the module; fix each one without changing behaviour:\n- line 5: D103 Missing docstring in public function"
+
+  @rule-R6
+  Scenario: A project that selects D rules sees each docstring finding once
+    Given src/calc.py is "def old():\n    return 0\n" and the pod has lint_docstrings=True and lint_in_cycle=True
+    When run_red runs, then src/calc.py is written as "def old():\n    return 0\n\n\ndef new():\n    return 1\n", then run_refactor runs, and the project's own selection reports F401 on line 1 and D103 on lines 1 and 5
+    Then the advice is "Lint findings (ruff) in the module; fix each one without changing behaviour:\n- line 1: F401 `os` imported but unused\n- line 5: D103 Missing docstring in public function"
