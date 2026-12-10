@@ -50,9 +50,13 @@ class ModuleNode:
 
 @dataclass
 class DependencyGraph:
+    """Scanned modules by repo-relative posix path. Saved as JSON sorted
+    by path, so the manifest diffs cleanly from one scan to the next."""
+
     modules: dict[str, ModuleNode] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        """`{"modules": {path: {"provides": [...], "depends_on": [...]}}}`."""
         return {
             "modules": {
                 path: {"provides": node.provides, "depends_on": node.depends_on}
@@ -62,6 +66,7 @@ class DependencyGraph:
 
     @classmethod
     def from_dict(cls, data: dict) -> DependencyGraph:
+        """The inverse of `to_dict`; a missing key reads as empty."""
         modules = {
             path: ModuleNode(path=path, provides=list(v.get("provides", [])), depends_on=list(v.get("depends_on", [])))
             for path, v in data.get("modules", {}).items()
@@ -70,11 +75,13 @@ class DependencyGraph:
 
 
 def save(graph: DependencyGraph, path: Path = Path(MANIFEST_RELPATH)) -> None:
+    """Write `graph` to `path` as indented JSON, creating its directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(graph.to_dict(), indent=2) + "\n")
 
 
 def load(path: Path = Path(MANIFEST_RELPATH)) -> DependencyGraph:
+    """The graph saved at `path`; an empty graph when there is none."""
     if not path.exists():
         return DependencyGraph()
     return DependencyGraph.from_dict(json.loads(path.read_text()))

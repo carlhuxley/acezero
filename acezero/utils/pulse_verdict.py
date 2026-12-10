@@ -12,6 +12,10 @@ REQUIRED_REPORT_FIELDS = ("collected", "finished", "failed", "completed")
 
 @dataclass(frozen=True)
 class VerdictCheck:
+    """`check_pulse`'s verdict: whether the run passed; why not (""
+    when pytest's own exit code already failed it); and stdout without
+    the report lines."""
+
     passed: bool
     reason: str
     stdout: str

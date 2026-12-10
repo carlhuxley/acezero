@@ -25,12 +25,19 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class FieldShape:
+    """An annotated class-body field, as unparsed source. `default` is
+    None when the field has none."""
+
     annotation: str
     default: str | None
 
 
 @dataclass(frozen=True)
 class MethodShape:
+    """A function's or method's signature, as unparsed source: its
+    argument list, its return annotation ("" when absent), and whether
+    it is decorated `@property`."""
+
     args: str
     returns: str
     is_property: bool
@@ -38,6 +45,9 @@ class MethodShape:
 
 @dataclass(frozen=True)
 class ConstantShape:
+    """A module-level annotated assignment, as unparsed source. `value`
+    is None for a bare annotation."""
+
     annotation: str
     value: str | None
 
@@ -55,6 +65,10 @@ class ImportShape:
 
 @dataclass(frozen=True)
 class ClassShape:
+    """A top-level class's protected corners: its bases and decorators
+    (order ignored), its annotated fields and its methods. Plain
+    assignments and nested classes in the body are not recorded."""
+
     bases: frozenset[str]
     decorators: frozenset[str]
     fields: dict[str, FieldShape] = field(default_factory=dict)
@@ -63,6 +77,9 @@ class ClassShape:
 
 @dataclass(frozen=True)
 class ProtectedShape:
+    """Every top-level symbol `extract_protected_shape` records, by
+    name. `diff_protected_shapes` compares two of them."""
+
     classes: dict[str, ClassShape] = field(default_factory=dict)
     functions: dict[str, MethodShape] = field(default_factory=dict)
     constants: dict[str, ConstantShape] = field(default_factory=dict)

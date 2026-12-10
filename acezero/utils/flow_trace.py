@@ -19,16 +19,20 @@ class CallRecorder:
     self is such a class. Restores the previous profile function on exit."""
 
     def __init__(self, aliases=None):
+        """`aliases` maps a class to the name to record it, and any subclass
+        of it, under."""
         self._aliases = dict(aliases or {})
         self.events = []
         self._previous = None
 
     def __enter__(self):
+        """Start recording: install the recorder as the profile function."""
         self._previous = sys.getprofile()
         sys.setprofile(self._profile)
         return self
 
     def __exit__(self, *exc_info):
+        """Stop recording; an exception from the block still propagates."""
         sys.setprofile(self._previous)
         return False
 

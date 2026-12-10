@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
+"""Apply an LLM's SEARCH/REPLACE blocks to source files.
+
+With --diff-editing, GREEN answers with SEARCH/REPLACE blocks instead of
+whole files. This parses them, for one file or several (### FILE:
+markers), and applies them. A block can be limited to one definition
+(### IN: Class.method) or applied to every match (### ALL). Every failure
+becomes an error message precise enough to send back as retry feedback.
+When a protected shape is given, the patched code must keep it
+(acezero/utils/ast_shape.py). No LLM and no I/O.
+"""
+
 from __future__ import annotations
 
 import ast
@@ -49,6 +60,11 @@ class PatchError(Exception):
 
 @dataclass(frozen=True)
 class SearchReplaceBlock:
+    """One block: replace `search` with `replace`. `scope` is the dotted
+    name from an ### IN: marker, limiting the search to that definition;
+    `all_matches` (### ALL) replaces every match instead of requiring
+    exactly one."""
+
     search: str
     replace: str
     scope: str | None = None
@@ -57,6 +73,9 @@ class SearchReplaceBlock:
 
 @dataclass
 class PatchResult:
+    """`apply_patch`'s outcome: the patched code on success, otherwise
+    `error`, worded as feedback for the retry."""
+
     success: bool
     code: str | None = None
     error: str | None = None
@@ -65,6 +84,9 @@ class PatchResult:
 
 @dataclass
 class MultiFilePatchResult:
+    """`apply_multi_file_patch`'s outcome: on success every patched
+    file's new content; otherwise `error`, and no file is patched."""
+
     success: bool
     patched: dict[str, str] | None = None  # filename -> new content, only set on success
     error: str | None = None
