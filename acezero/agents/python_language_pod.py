@@ -7,6 +7,7 @@ PythonLanguagePod — LanguagePod implementation for Python TDD cycles.
 Uses WorkerAgent for code generation and PodmanOrchestrator for isolated execution.
 """
 import dataclasses
+import difflib
 import hashlib
 import inspect
 import json
@@ -137,6 +138,7 @@ class PythonLanguagePod:
         self._patch_failure_counts: dict[str, int] = {}
         self._patch_failure_cycles: dict[str, int] = {}
         self._patch_last_error: dict[str, str] = {}
+        self._green_attempt_diffs: dict[str, list[str]] = {}
         # Multi-file GREEN bookkeeping: the cycle each target set's
         # failure count belongs to, and its last PATCH_APPLY_FAILED reason.
         self._multi_file_cycle: dict[str, int] = {}
@@ -469,6 +471,34 @@ class PythonLanguagePod:
             if original_llm_client is not None:
                 self._worker.llm_client = original_llm_client
 
+    def _previous_attempts_kwargs(self, file_key: str) -> dict[str, list[str]]:
+        """Return a detached previous-attempt list, if any diffs were recorded."""
+        attempts_for_file = self._green_attempt_diffs.get(file_key, [])
+        if not attempts_for_file:
+            return {}
+        return {"previous_attempts": list(attempts_for_file)}
+
+    def _record_green_attempt(
+        self, spec: PodSpec, file_key: str, existing_impl: str,
+        impl_code: str, result: PhaseResult,
+    ) -> None:
+        """Clear the file's failed attempts when GREEN passes, else record this one's diff."""
+        if result.passed:
+            self._green_attempt_diffs.pop(file_key, None)
+            return
+        filename = spec.implementation_file.name
+        original_lines = existing_impl.splitlines(keepends=True)
+        proposed_lines = impl_code.splitlines(keepends=True)
+        failed_diff = "".join(
+            difflib.unified_diff(
+                original_lines,
+                proposed_lines,
+                fromfile=f"a/{filename}",
+                tofile=f"b/{filename}",
+            )
+        )
+        self._green_attempt_diffs.setdefault(file_key, []).append(failed_diff)
+
     def _patch_mode_for_cycle(self, spec: PodSpec, existing_impl: str) -> tuple[str, bool]:
         """Reset the per-file failure budget for a new cycle and select its GREEN mode."""
         file_key = str(spec.implementation_file)
@@ -476,6 +506,7 @@ class PythonLanguagePod:
             self._patch_failure_cycles[file_key] = spec.cycle_number
             self._patch_failure_counts[file_key] = 0
             self._patch_last_error.pop(file_key, None)
+            self._green_attempt_diffs.pop(file_key, None)
 
         use_patch = (
             self._use_patch_mode
@@ -530,6 +561,7 @@ class PythonLanguagePod:
                     existing_code=existing_impl,
                     error_output=spec.error_output,
                     test_code=test_code,
+                    **self._previous_attempts_kwargs(file_key),
                 )
             except Exception as exc:
                 return self._failed_attempt(spec, "model reply", str(exc))
@@ -559,6 +591,7 @@ class PythonLanguagePod:
                     failing_test_ids=[str(spec.test_file)],
                     test_code=test_code,
                     existing_code=existing_impl,
+                    **self._previous_attempts_kwargs(file_key),
                 )
             except Exception as exc:
                 return self._failed_attempt(spec, "model reply", str(exc))
@@ -606,6 +639,7 @@ class PythonLanguagePod:
             return self._failed_attempt(
                 spec, "sandbox", f"SecurityBreach: {exc}", retrieved_bullet_ids
             )
+        self._record_green_attempt(spec, file_key, existing_impl, impl_code, result)
         self._record_sandbox_gates()
 
         if result.passed:

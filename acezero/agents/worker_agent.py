@@ -181,6 +181,32 @@ def _callers_instruction(callers) -> str:
     )
 
 
+def _previous_attempts_instruction(previous_attempts: list[str] | None) -> str:
+    """Format failed, unapplied attempts for the next prompt."""
+    if not previous_attempts:
+        return ""
+    lines = [
+        "\nYour earlier attempts in this cycle were NOT applied -- the module above is the version before them. Each failed the tests; do not repeat a change that failed:"
+    ]
+    for number, diff in enumerate(previous_attempts, start=1):
+        if not diff.strip():
+            lines.append(f"Attempt {number}: changed nothing.")
+            continue
+        earlier = None
+        for index, prior in enumerate(previous_attempts[: number - 1], start=1):
+            if prior == diff:
+                earlier = index
+                break
+        if earlier is not None:
+            lines.append(f"Attempt {number}: the same change as attempt {earlier}.")
+        else:
+            lines.extend([f"Attempt {number}:", "```diff", diff.rstrip(), "```"])
+    lines.append(
+        f"The test failure output below is from attempt {len(previous_attempts)}."
+    )
+    return "\n".join(lines)
+
+
 _DEFAULT_TEST_RULES = [
     (
         "Assert PROPERTIES not exact value when multiple correct outputs exist "
@@ -269,12 +295,14 @@ class WorkerAgent:
         failing_test_ids: list[str] | None = None,
         test_code: str = "",
         existing_code: str = "",
+        previous_attempts: list[str] | None = None,
     ) -> str:
         if not module_context and self._context_map and failing_test_ids:
             module_context = self._context_from_map(failing_test_ids)
         bullets = self._get_bullets(spec.feature_requirement)
         prompt = self._impl_prompt(
-            spec, error_output, module_context, bullets, test_code, existing_code
+            spec, error_output, module_context, bullets, test_code, existing_code,
+            previous_attempts,
         )
         response = self._generate_response("generate_implementation", prompt)
         return _extract_code(self._code_reply(response.get("content", "")))
@@ -301,13 +329,16 @@ class WorkerAgent:
         existing_code: str,
         error_output: str = "",
         test_code: str = "",
+        previous_attempts: list[str] | None = None,
     ) -> str:
         """SEARCH/REPLACE-block edit of `existing_code` (acezero/utils/patcher.py
         applies it deterministically, host-side) rather than a whole-file
         rewrite. Returns the raw response text -- not code-fence-extracted,
         since the payload is SEARCH/REPLACE markers, not a source file."""
         bullets = self._get_bullets(spec.feature_requirement)
-        prompt = self._patch_prompt(spec, existing_code, error_output, test_code, bullets)
+        prompt = self._patch_prompt(
+            spec, existing_code, error_output, test_code, bullets, previous_attempts
+        )
         response = self._generate_response("generate_patch", prompt)
         return self._code_reply(response.get("content", ""))
 
@@ -422,6 +453,7 @@ class WorkerAgent:
         bullets: list[str],
         test_code: str = "",
         existing_code: str = "",
+        previous_attempts: list[str] | None = None,
     ) -> str:
         if existing_code:
             lead = (
@@ -446,6 +478,9 @@ class WorkerAgent:
                          f"```python\n{existing_code}\n```")
         if test_code:
             parts.append(f"\nTest file to satisfy:\n```python\n{test_code}\n```")
+        attempts_instruction = _previous_attempts_instruction(previous_attempts)
+        if attempts_instruction:
+            parts.append(attempts_instruction)
         if error_output:
             parts.append(f"\nTest failure output:\n{error_output}")
         if module_context:
@@ -468,6 +503,7 @@ class WorkerAgent:
         error_output: str,
         test_code: str,
         bullets: list[str],
+        previous_attempts: list[str] | None = None,
     ) -> str:
         from acezero.utils.patcher import outline
 
@@ -494,6 +530,9 @@ class WorkerAgent:
             parts.append(f"\n{spec.dependency_context}")
         if test_code:
             parts.append(f"\nTest file to satisfy:\n```python\n{test_code}\n```")
+        attempts_instruction = _previous_attempts_instruction(previous_attempts)
+        if attempts_instruction:
+            parts.append(attempts_instruction)
         if error_output:
             parts.append(f"\nTest failure output:\n{error_output}")
         if bullets:
