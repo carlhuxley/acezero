@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
+"""Compact signatures of a project's existing source, for GREEN's prompts.
+
+The CLI maps the source tree once per build; WorkerAgent then shows GREEN
+the signatures the failing tests refer to, one line each, instead of
+pasting whole files.
+"""
+
 import ast
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,6 +16,10 @@ from typing import Literal
 
 @dataclass
 class ASTSignature:
+    """A top-level function or class, or a method of a top-level class.
+    For a class, `parameters` holds its bases and `return_annotation`
+    is ""."""
+
     name: str
     qualified_name: str
     kind: Literal["function", "class", "method"]
@@ -19,6 +30,7 @@ class ASTSignature:
     source_file: Path
 
     def format_compact(self) -> str:
+        """One line: `qualified_name(params) -> returns  # file:line`."""
         params = ", ".join(self.parameters)
         ret = f" -> {self.return_annotation}" if self.return_annotation else ""
         return f"{self.qualified_name}({params}){ret}  # {self.source_file}:{self.line_start}"
@@ -26,6 +38,10 @@ class ASTSignature:
 
 @dataclass
 class FileSignatures:
+    """A file's signatures in source order, and the names its top-level
+    imports bind: an import's alias if it has one, else the dotted name
+    it imports."""
+
     file_path: Path
     signatures: list[ASTSignature] = field(default_factory=list)
     imports: list[str] = field(default_factory=list)
@@ -33,9 +49,12 @@ class FileSignatures:
 
 @dataclass
 class ContextMap:
+    """The signatures of a set of files, by path."""
+
     files: dict[Path, FileSignatures] = field(default_factory=dict)
 
     def all_signatures(self) -> list[ASTSignature]:
+        """Every file's signatures, file by file, each in source order."""
         return [sig for fs in self.files.values() for sig in fs.signatures]
 
     def nodes_relevant_to(self, test_ids: list[str]) -> list[ASTSignature]:
@@ -70,7 +89,12 @@ class ContextMap:
 
 
 class ContextMapBuilder:
+    """Parses files into a ContextMap. Only top-level definitions and the
+    methods directly inside top-level classes are recorded."""
+
     def build(self, files: list[Path]) -> ContextMap:
+        """A file that doesn't exist is left out; one that can't be read or
+        parsed maps to an empty FileSignatures."""
         cm = ContextMap()
         for file_path in files:
             file_path = Path(file_path)

@@ -9,6 +9,9 @@ runner wiring that feeds it audit events lives outside ACE's sandbox.
 
 
 def task_type_for(*, impl_exists: bool, edit_files: int) -> str:
+    """The key a build's routing history is kept under: "python/new" or
+    "python/edit" by whether the implementation file exists, with "/multi"
+    appended when the build also edits other files."""
     task_type = "python/edit" if impl_exists else "python/new"
     if edit_files > 0:
         task_type += "/multi"

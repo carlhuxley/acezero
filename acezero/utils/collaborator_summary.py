@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
+"""Signature-only summaries of project modules, for the build's prompts.
+
+RED has no tools to look a collaborator up, so the CLI
+(acezero/cli/factory.py) shows it the public classes, functions and
+fields of the modules a build touches, with bodies elided as `...` and
+required dataclass and pydantic fields marked, so the fixtures it writes
+construct them with the real signatures.
+"""
+
 from __future__ import annotations
 
 import ast
@@ -183,6 +192,7 @@ class _Renderer:
 
 
 def summarize_module(source: str) -> str:
+    """The public outline of one module's source; "" when it doesn't parse."""
     tree = _parse(source)
     if tree is None:
         return ""
@@ -190,6 +200,9 @@ def summarize_module(source: str) -> str:
 
 
 def summarize_collaborators(sources: dict[str, str]) -> str:
+    """Each module's summary under a `# from <module> import ...` header,
+    in the dict's order, separated by blank lines. A module with an empty
+    summary is left out; "" when every one is."""
     blocks = [
         f"# from {module_name} import ...\n{summary}"
         for module_name, source in sources.items()

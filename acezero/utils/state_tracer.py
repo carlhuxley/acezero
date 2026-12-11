@@ -16,7 +16,12 @@ from acezero.utils.state_checkpoints import check_state, find_checkpoints
 
 
 class StateTracer:
+    """Checks the state checkpoints `expect` registers while the test
+    runs; `finish` reports any expected checkpoint that was never
+    reached."""
+
     def __init__(self):
+        """A tracer that watches nothing until `expect` is called."""
         # label -> the requested names' values the last time it was checked.
         self.observed = {}
         self.failed = False

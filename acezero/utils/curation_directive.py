@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
+"""Validate, plan and apply an ace.curation_directive/1 file.
+
+Spec: features/curation_directive.feature. An external judge proposes
+which learned bullets to deprecate and which lessons to add; a person
+reviews the directive, and `ace apply-directive` carries it out. Nothing
+here touches a playbook directly: `apply_plan` calls the writer it is
+given.
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -217,11 +226,13 @@ class ApplyError(Exception):
     """
 
     def __init__(self, results: list[dict], error: BaseException):
+        """Keep the results applied so far and the writer's exception."""
         super().__init__(results, error)
         self.results = results
         self.error = error
 
     def __str__(self) -> str:
+        """How many results were applied before the failure, and the error."""
         return f"apply failed after {len(self.results)} result(s): {self.error}"
 
 

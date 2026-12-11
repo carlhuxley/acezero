@@ -147,6 +147,9 @@ class ClaudeCliClient:
     """
 
     def __init__(self, timeout: int = 300, model: str | None = None, effort: str | None = None) -> None:
+        """`timeout` is in seconds, per CLI call. `model` and `effort` go to
+        `claude --print` as --model and --effort; None or "" keeps the
+        CLI's own default."""
         self._timeout = timeout
         # `model` (e.g. "haiku", "sonnet", "opus") is passed to `claude --print
         # --model`; None uses whatever the authenticated Claude Code session is

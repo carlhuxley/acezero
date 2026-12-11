@@ -18,6 +18,8 @@ class ImportValidationError(Exception):
     """Raised when import validation fails and cannot be auto-corrected."""
 
     def __init__(self, invalid_imports: list[tuple[str, str | None]]):
+        """`invalid_imports` holds (import, suggested correction or None)
+        pairs; the message lists every one."""
         self.invalid_imports = invalid_imports
         messages = []
         for imp, suggestion in invalid_imports:
