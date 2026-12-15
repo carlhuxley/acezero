@@ -166,3 +166,32 @@ def test_multi_file_green_retries_do_not_receive_previous_attempts(tmp_path):
     calls = pod._worker.generate_multi_file_patch.call_args_list
     assert len(calls) == 2
     assert all("previous_attempts" not in call.kwargs for call in calls)
+
+
+def test_escalated_attempt_gets_last_normal_attempts_failure(tmp_path):
+    from acezero.agents.tdd_cycle_runner import TDDCycleRunner
+    from tests.test_tdd_cycle_runner import ControlledPod, _spec
+
+    class TwoFailuresPod(ControlledPod):
+        def __init__(self):
+            super().__init__(green_pass_on=999)
+            self.normal_runs = 0
+            self.escalated_specs = []
+
+        def run_green(self, spec, *, escalate=False):
+            if escalate:
+                self.escalated_specs.append(spec)
+                return PhaseResult(passed=True, output="1 passed", error=None)
+            self.normal_runs += 1
+            return PhaseResult(
+                passed=False, output=f"failure {self.normal_runs}", error=None
+            )
+
+    pod = TwoFailuresPod()
+    runner = TDDCycleRunner(
+        pod, max_green_attempts=2,
+        escalation_llm_client=object(), escalation_model_id="stronger-model",
+    )
+    runner.run(_spec(tmp_path))
+
+    assert [s.error_output for s in pod.escalated_specs] == ["failure 2"]

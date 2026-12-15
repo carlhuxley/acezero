@@ -487,8 +487,10 @@ class PythonLanguagePod:
             self._green_attempt_diffs.pop(file_key, None)
             return
         filename = spec.implementation_file.name
-        original_lines = existing_impl.splitlines(keepends=True)
-        proposed_lines = impl_code.splitlines(keepends=True)
+        # Every line ends in "\n": replies are stripped but files on disk end
+        # with a newline, and a last line without one would show as changed.
+        original_lines = [line + "\n" for line in existing_impl.splitlines()]
+        proposed_lines = [line + "\n" for line in impl_code.splitlines()]
         failed_diff = "".join(
             difflib.unified_diff(
                 original_lines,

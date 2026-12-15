@@ -35,9 +35,14 @@
 #        impl_code, result) -> None. When result.passed, it removes
 #        file_key's list (pop with a default). Otherwise it appends to
 #        file_key's list (creating it) the diff
-#        "".join(difflib.unified_diff(existing_impl.splitlines(keepends=True),
-#        impl_code.splitlines(keepends=True), fromfile=f"a/{name}",
-#        tofile=f"b/{name}")), name = spec.implementation_file.name.
+#        "".join(difflib.unified_diff(original, proposed,
+#        fromfile=f"a/{name}", tofile=f"b/{name}")),
+#        name = spec.implementation_file.name, where original and proposed
+#        are [line + "\n" for line in <text>.splitlines()] of existing_impl
+#        and impl_code. Every line ends in "\n" because WorkerAgent strips
+#        a whole-file reply while files on disk end with a newline: with
+#        keepends lines, an unchanged last line shows as removed and re-added,
+#        and a last line without a newline runs into the next diff line.
 #        Add `import difflib` to the module's imports.
 #   [R3] _previous_attempts_kwargs(self, file_key) -> dict returns {} when
 #        file_key has no recorded diffs, else
@@ -79,6 +84,18 @@ Feature: The pod records failed GREEN attempts
   Scenario: A failed attempt is recorded as a diff
     Given a patch-mode pod
     When _record_green_attempt(spec(tmp_path, cycle=2), KEY, "def foo():\n    return 1\n", "def foo():\n    return 2\n", FAILED) is called
+    Then _previous_attempts_kwargs(KEY) returns {"previous_attempts": [D1]}
+
+  @rule-R2
+  Scenario: A stripped whole-file reply is diffed as if it ended with a newline
+    Given a patch-mode pod
+    When _record_green_attempt(spec(tmp_path, cycle=2), KEY, "def foo():\n    return 1\n", "def foo():\n    return 2", FAILED) is called
+    Then _previous_attempts_kwargs(KEY) returns {"previous_attempts": [D1]}
+
+  @rule-R2
+  Scenario: A last line without a newline does not run into the next diff line
+    Given a patch-mode pod
+    When _record_green_attempt(spec(tmp_path, cycle=2), KEY, "def foo():\n    return 1", "def foo():\n    return 2", FAILED) is called
     Then _previous_attempts_kwargs(KEY) returns {"previous_attempts": [D1]}
 
   @rule-R2 @rule-R3
