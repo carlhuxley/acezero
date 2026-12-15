@@ -690,15 +690,18 @@ class TDDCycleRunner:
         # here: exactly one extra attempt against a stronger model, only
         # once the normal retry budget above is exhausted, only if one was
         # configured, never for an abort (matches the loop's own break
-        # condition). Reuses `retry_spec` as the loop's last iteration left
-        # it -- already carries the last failure's own error_output (e.g.
-        # a PROTECTED_SIGNATURE_CHANGED diff), not a blank slate.
+        # condition). Its spec carries the last attempt's own feedback
+        # (e.g. a PROTECTED_SIGNATURE_CHANGED diff): the loop's last
+        # retry_spec holds the attempt before it, and the prompt says the
+        # failure output is from the most recent attempt
+        # (features/green_retry_attempts.feature [R5]).
         if (
             not green_result.passed
             and not _is_abort(green_result)
             and self._escalation_llm_client is not None
             and not self._attempt_plan
         ):
+            retry_spec = dataclasses.replace(spec, error_output=error_feedback)
             logger.warning(
                 "TDDCycleRunner: GREEN retry budget exhausted, escalating %s -> %s for cycle %s",
                 self._model_id, self._escalation_model_id, spec.cycle_number,

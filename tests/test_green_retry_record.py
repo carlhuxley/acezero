@@ -32,6 +32,35 @@ def test_failed_green_attempt_records_unified_diff_for_cycle_two(tmp_path):
     }
 
 
+D1 = "--- a/order.py\n+++ b/order.py\n@@ -1,2 +1,2 @@\n def foo():\n-    return 1\n+    return 2\n"
+
+
+def test_stripped_whole_file_reply_is_diffed_as_if_it_ended_with_a_newline(tmp_path):
+    pod = make_patch_pod(tmp_path)
+    key = str(spec(tmp_path).implementation_file)
+
+    pod._record_green_attempt(
+        spec(tmp_path, cycle=2), key,
+        "def foo():\n    return 1\n", "def foo():\n    return 2",
+        PhaseResult(passed=False, output="1 failed", error=None),
+    )
+
+    assert pod._previous_attempts_kwargs(key) == {"previous_attempts": [D1]}
+
+
+def test_last_line_without_newline_does_not_run_into_next_diff_line(tmp_path):
+    pod = make_patch_pod(tmp_path)
+    key = str(spec(tmp_path).implementation_file)
+
+    pod._record_green_attempt(
+        spec(tmp_path, cycle=2), key,
+        "def foo():\n    return 1", "def foo():\n    return 2",
+        PhaseResult(passed=False, output="1 failed", error=None),
+    )
+
+    assert pod._previous_attempts_kwargs(key) == {"previous_attempts": [D1]}
+
+
 def test_failed_green_attempts_for_cycle_two_are_kept_oldest_first(tmp_path):
     pod = make_patch_pod(tmp_path)
     target = spec(tmp_path, cycle=2)

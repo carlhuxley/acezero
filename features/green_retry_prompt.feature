@@ -36,15 +36,23 @@
 #        the same place when error_output is empty). The part is these lines
 #        joined with "\n":
 #        - first, exactly: "\nYour earlier attempts in this cycle were NOT
-#          applied -- the module above is the version before them. Each
-#          failed the tests; do not repeat a change that failed:"
+#          applied -- the module above is the version before them, and
+#          their + lines are not in it: base your change, and any SEARCH
+#          text, on the module above. Each was rejected; do not repeat one
+#          as it was:"
+#          (Not "failed the tests": an attempt can pass its tests and fail
+#          the security gate. The SEARCH warning stops a patch retry
+#          copying SEARCH text from a diff whose lines were never applied.)
 #        - then one entry per attempt, numbered n from 1:
 #          an empty diff: f"Attempt {n}: changed nothing."
 #          a diff equal to an earlier attempt's (m, the first such):
 #          f"Attempt {n}: the same change as attempt {m}."
 #          otherwise: f"Attempt {n}:\n```diff\n{diff.rstrip()}\n```"
-#        - last: f"The test failure output below is from attempt {k}.", where
-#          k is len(previous_attempts).
+#        - last, exactly: "The failure output below is from your most recent
+#          attempt." It names no attempt number: the pod records only
+#          attempts that reached the sandbox, so an attempt that failed
+#          earlier (a patch that didn't apply, a model error) is not listed,
+#          yet its error is the failure output the runner passes on.
 #   [R3] With previous_attempts None or empty, every prompt is exactly what
 #        it is today.
 #   [R4] Nothing else changes: generate_multi_file_patch, generate_test,
@@ -70,26 +78,26 @@ Feature: GREEN prompts can show earlier failed attempts
   Scenario: The patch prompt shows an earlier attempt before the failure output
     Given a WorkerAgent
     When generate_patch is called with existing_code "def foo():\n    return 1\n", error_output "E   assert 90 == 89" and previous_attempts [D1]
-    Then the prompt contains "\nYour earlier attempts in this cycle were NOT applied -- the module above is the version before them. Each failed the tests; do not repeat a change that failed:\nAttempt 1:\n```diff\n--- a/order.py\n+++ b/order.py\n@@ -1,2 +1,2 @@\n def foo():\n-    return 1\n+    return 2\n```\nThe test failure output below is from attempt 1.\n\nTest failure output:\nE   assert 90 == 89"
+    Then the prompt contains "\nYour earlier attempts in this cycle were NOT applied -- the module above is the version before them, and their + lines are not in it: base your change, and any SEARCH text, on the module above. Each was rejected; do not repeat one as it was:\nAttempt 1:\n```diff\n--- a/order.py\n+++ b/order.py\n@@ -1,2 +1,2 @@\n def foo():\n-    return 1\n+    return 2\n```\nThe failure output below is from your most recent attempt.\n\nTest failure output:\nE   assert 90 == 89"
 
   @rule-R2
   Scenario: A repeated attempt is named, not shown twice
     Given a WorkerAgent
     When generate_patch is called with existing_code "def foo():\n    return 1\n", error_output "E   assert 90 == 89" and previous_attempts [D1, D1]
-    Then the prompt contains "Attempt 2: the same change as attempt 1.\nThe test failure output below is from attempt 2."
+    Then the prompt contains "Attempt 2: the same change as attempt 1.\nThe failure output below is from your most recent attempt."
     And the prompt contains "```diff" exactly once
 
   @rule-R2
   Scenario: An attempt that changed nothing says so
     Given a WorkerAgent
     When generate_patch is called with existing_code "def foo():\n    return 1\n", error_output "E   assert 90 == 89" and previous_attempts [""]
-    Then the prompt contains "Attempt 1: changed nothing.\nThe test failure output below is from attempt 1."
+    Then the prompt contains "Attempt 1: changed nothing.\nThe failure output below is from your most recent attempt."
 
   @rule-R1 @rule-R2
   Scenario: The whole-file prompt shows earlier attempts too
     Given a WorkerAgent
     When generate_implementation is called with existing_code "def foo():\n    return 1\n", error_output "E   assert 90 == 89" and previous_attempts [D1]
-    Then the prompt contains "Attempt 1:\n```diff\n--- a/order.py\n+++ b/order.py\n@@ -1,2 +1,2 @@\n def foo():\n-    return 1\n+    return 2\n```\nThe test failure output below is from attempt 1.\n\nTest failure output:\nE   assert 90 == 89"
+    Then the prompt contains "Attempt 1:\n```diff\n--- a/order.py\n+++ b/order.py\n@@ -1,2 +1,2 @@\n def foo():\n-    return 1\n+    return 2\n```\nThe failure output below is from your most recent attempt.\n\nTest failure output:\nE   assert 90 == 89"
 
   @rule-R3
   Scenario: Without earlier attempts the patch prompt is unchanged

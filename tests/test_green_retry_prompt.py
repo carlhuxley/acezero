@@ -41,7 +41,7 @@ def test_generate_patch_prompt_shows_unapplied_earlier_attempt_before_failure_ou
 
     prompt = client.generate.call_args[0][0]
     assert (
-        "\nYour earlier attempts in this cycle were NOT applied -- the module above is the version before them. Each failed the tests; do not repeat a change that failed:\n"
+        "\nYour earlier attempts in this cycle were NOT applied -- the module above is the version before them, and their + lines are not in it: base your change, and any SEARCH text, on the module above. Each was rejected; do not repeat one as it was:\n"
         "Attempt 1:\n"
         "```diff\n"
         "--- a/order.py\n"
@@ -51,7 +51,7 @@ def test_generate_patch_prompt_shows_unapplied_earlier_attempt_before_failure_ou
         "-    return 1\n"
         "+    return 2\n"
         "```\n"
-        "The test failure output below is from attempt 1.\n"
+        "The failure output below is from your most recent attempt.\n"
         "\nTest failure output:\n"
         "E   assert 90 == 89"
     ) in prompt
@@ -91,7 +91,7 @@ def test_generate_patch_prompt_labels_repeated_attempt_without_repeating_diff(tm
     prompt = client.generate.call_args[0][0]
     assert (
         "Attempt 2: the same change as attempt 1.\n"
-        "The test failure output below is from attempt 2."
+        "The failure output below is from your most recent attempt."
     ) in prompt
     assert prompt.count("```diff") == 1
 
@@ -122,7 +122,7 @@ def test_generate_patch_prompt_says_earlier_attempt_changed_nothing(tmp_path):
     prompt = client.generate.call_args[0][0]
     assert (
         "Attempt 1: changed nothing.\n"
-        "The test failure output below is from attempt 1."
+        "The failure output below is from your most recent attempt."
     ) in prompt
 
 
@@ -168,7 +168,7 @@ def test_generate_implementation_prompt_shows_earlier_attempt_before_failure_out
         "-    return 1\n"
         "+    return 2\n"
         "```\n"
-        "The test failure output below is from attempt 1.\n"
+        "The failure output below is from your most recent attempt.\n"
         "\nTest failure output:\n"
         "E   assert 90 == 89"
     ) in prompt

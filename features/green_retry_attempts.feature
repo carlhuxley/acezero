@@ -57,6 +57,14 @@
 #   [R4] Nothing else changes: multi-file GREEN (_run_multi_file_green and
 #        generate_multi_file_patch), RED, REFACTOR, the patch-failure budget
 #        and escalation, and what a failed attempt returns.
+#   [R5] acezero/agents/tdd_cycle_runner.py, TDDCycleRunner: the escalated
+#        GREEN attempt (run_green(..., escalate=True), after the retry
+#        budget is spent) gets dataclasses.replace(spec,
+#        error_output=error_feedback), the feedback of the last normal
+#        attempt. Today it reuses the loop's last retry_spec, whose
+#        error_output is the attempt before that one; the pod has recorded
+#        the last attempt's diff, and the prompt says the failure output is
+#        from the most recent attempt.
 #
 # Tests use the helpers in tests/test_python_language_pod.py:
 # - make_patch_pod(tmp_path, pulse_result=...) and spec(tmp_path, cycle=N),
@@ -140,3 +148,9 @@ Feature: GREEN retries receive their earlier attempts
     Given a multi-file patch-mode pod whose sandbox runs fail with output "1 failed", with its target files written
     When GREEN runs twice in cycle 2
     Then no generate_multi_file_patch call has a previous_attempts keyword
+
+  @rule-R5
+  Scenario: The escalated attempt gets the last normal attempt's failure
+    Given a TDDCycleRunner with max_green_attempts=2 and an escalation client, over a pod whose GREEN attempts fail with outputs "failure 1" and "failure 2"
+    When the cycle runs
+    Then the escalated run_green call's spec has error_output "failure 2"

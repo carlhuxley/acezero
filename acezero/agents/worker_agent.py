@@ -186,7 +186,7 @@ def _previous_attempts_instruction(previous_attempts: list[str] | None) -> str:
     if not previous_attempts:
         return ""
     lines = [
-        "\nYour earlier attempts in this cycle were NOT applied -- the module above is the version before them. Each failed the tests; do not repeat a change that failed:"
+        "\nYour earlier attempts in this cycle were NOT applied -- the module above is the version before them, and their + lines are not in it: base your change, and any SEARCH text, on the module above. Each was rejected; do not repeat one as it was:"
     ]
     for number, diff in enumerate(previous_attempts, start=1):
         if not diff.strip():
@@ -201,9 +201,7 @@ def _previous_attempts_instruction(previous_attempts: list[str] | None) -> str:
             lines.append(f"Attempt {number}: the same change as attempt {earlier}.")
         else:
             lines.extend([f"Attempt {number}:", "```diff", diff.rstrip(), "```"])
-    lines.append(
-        f"The test failure output below is from attempt {len(previous_attempts)}."
-    )
+    lines.append("The failure output below is from your most recent attempt.")
     return "\n".join(lines)
 
 
