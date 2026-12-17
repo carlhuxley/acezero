@@ -20,6 +20,7 @@ SECTION_HEADERS = (
     ("Patch failure output", "Patch failure output"),
     ("Lint findings (ruff)", "Lint findings"),
     ("Playbook guidance:", "Playbook guidance"),
+    ("Reviewed test rules", "Reviewed test rules"),
     ("Assertion contract rules:", "Assertion contract rules"),
     ("Your previous test was rejected", "Previous test rejected"),
     ("Output ONLY", "Output format"),

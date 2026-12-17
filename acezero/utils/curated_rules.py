@@ -9,8 +9,11 @@ eviction and directive wiring that uses it lives outside ACE's sandbox.
 
 CURATED_TAG = "curated"
 
+# The section RED's curated rules come from (curated_test_rules).
+TEST_SECTION = "test_assertion_rules"
+
 # The sections curated GREEN guidance draws from, in serving order.
-# test_assertion_rules is left out: RED already serves all of it.
+# test_assertion_rules is left out: RED serves its curated rules itself.
 GREEN_SECTIONS = (
     "strategies_and_hard_rules",
     "code_snippets",
@@ -45,6 +48,31 @@ def curated_guidance(bullets, *, max_chars=4000):
     ]
     # sorted() is stable, so the playbook's own order holds within a section.
     curated = sorted(curated, key=lambda bullet: GREEN_SECTIONS.index(bullet["section"]))
+
+    served = []
+    overflow = []
+    used_chars = 0
+    for bullet in curated:
+        content = bullet.get("content")
+        content_length = len(content) if isinstance(content, str) else 0
+        if overflow or used_chars + content_length > max_chars:
+            overflow.append(bullet.get("id"))
+            continue
+        served.append({"id": bullet.get("id"), "content": content})
+        used_chars += content_length
+
+    return {"served": served, "overflow": overflow}
+
+
+def curated_test_rules(bullets, *, max_chars=4000):
+    """Return curated test assertion rules within the character budget."""
+    if max_chars < 1:
+        raise ValueError("max_chars must be at least 1")
+    curated = [
+        bullet
+        for bullet in bullets
+        if is_curated(bullet) and bullet.get("section") == TEST_SECTION
+    ]
 
     served = []
     overflow = []

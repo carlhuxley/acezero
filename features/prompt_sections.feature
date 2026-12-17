@@ -45,6 +45,7 @@
 #          ("Patch failure output", "Patch failure output"),   (part 2, R5)
 #          ("Lint findings (ruff)", "Lint findings"),
 #          ("Playbook guidance:", "Playbook guidance"),
+#          ("Reviewed test rules", "Reviewed test rules"),   (part 3, R6)
 #          ("Assertion contract rules:", "Assertion contract rules"),
 #          ("Your previous test was rejected", "Previous test rejected"),
 #          ("Output ONLY", "Output format"),
@@ -63,7 +64,8 @@
 # --scenario "A patch failure is its own section" and the command above,
 # but with --test tests/test_prompt_sections_patch_failure.py: the table
 # size test below lives in tests/test_prompt_sections.py, and a build
-# can't start while its own test file fails nor pass while it expects 16. features/green_patch_failure_label.feature gives GREEN's patch
+# can't start while its own test file fails nor pass while it expects 16.
+# features/green_patch_failure_label.feature gives GREEN's patch
 # prompts a new heading for a rejected patch, "Patch failure output (your
 # SEARCH/REPLACE blocks were rejected, ...):". Without an entry here it
 # would be counted as part of the "Test file" section before it.
@@ -73,6 +75,22 @@
 #        This changes part 1's table: R2's list and the scenario "The
 #        header table is exact" now say 17 pairs, and its test,
 #        tests/test_prompt_sections.py::test_header_registry_and_lint_and_current_code_section_sizes,
+#        is updated by hand to match.
+#
+# Part 3 (spec 2026-12-17): the reviewed test rules heading. Build with
+# --scenario "Reviewed test rules are their own section" and the command
+# above, but with --test tests/test_prompt_sections_reviewed_rules.py, for
+# the reason part 2 gives (the table size test now expects 17).
+# features/red_curated_rules.feature gives RED's prompt a section of the
+# rules a person approved, headed "Reviewed test rules (a person approved
+# each one; follow every one):". Without an entry here it would be counted
+# as part of the section before it.
+#   [R6] SECTION_HEADERS gains ("Reviewed test rules", "Reviewed test rules")
+#        right before ("Assertion contract rules:", "Assertion contract
+#        rules"), so it has 18 pairs. Nothing else changes.
+#        This changes part 1's table again: R2's list and the scenario "The
+#        header table is exact" now say 18 pairs, and
+#        tests/test_prompt_sections.py::test_header_registry_and_lint_and_current_code_section_sizes
 #        is updated by hand to match.
 #
 # Not in scope: token counts (the caller estimates them from chars);
@@ -96,7 +114,7 @@ Feature: A worker prompt is split into named, sized sections
 
   @rule-R2
   Scenario: The header table is exact
-    Then SECTION_HEADERS has 17 pairs, its first is ("Existing module (", "Existing module") and its last is ("COGNITIVE TRACE", "Cognitive trace")
+    Then SECTION_HEADERS has 18 pairs, its first is ("Existing module (", "Existing module") and its last is ("COGNITIVE TRACE", "Cognitive trace")
     And prompt_sections("Lint findings (ruff) in the module; fix each one:\n- line 1: F401\n") == [{"name": "Lint findings", "chars": 65}]
     And prompt_sections("  Current code:\nx = 1\n") == [{"name": "Current code", "chars": 22}]
 
@@ -126,3 +144,9 @@ Feature: A worker prompt is split into named, sized sections
     Given prompt = "Modify the EXISTING module below.\nFeature: add\n\nTest file to satisfy:\n```python\ndef test_add():\n    assert add(1, 2) == 3\n```\n\nPatch failure output (your SEARCH/REPLACE blocks were rejected, so nothing was changed and no test ran):\nPATCH_APPLY_FAILED: block 1/1: SEARCH text not found\n\nOutput ONLY one or more SEARCH/REPLACE blocks\n"
     Then [s["name"] for s in prompt_sections(prompt)] == ["Task", "Test file", "Patch failure output", "Output format"]
     And SECTION_HEADERS has ("Patch failure output", "Patch failure output") right after ("Test failure output:", "Test failure output")
+
+  @rule-R6
+  Scenario: Reviewed test rules are their own section
+    Given prompt = "Add exactly ONE new pytest test for: Process an order\n\nReviewed test rules (a person approved each one; follow every one):\n- [ctx-2] Start every new test file with the two SPDX lines.\n\nAssertion contract rules:\n- Use tmp_path for files.\nOutput only valid Python code."
+    Then [s["name"] for s in prompt_sections(prompt)] == ["Task", "Reviewed test rules", "Assertion contract rules"]
+    And SECTION_HEADERS has ("Reviewed test rules", "Reviewed test rules") right before ("Assertion contract rules:", "Assertion contract rules")

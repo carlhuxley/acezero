@@ -18,7 +18,7 @@ from acezero.agents.import_filter import DEFAULT_BLOCKED_BUILTINS, DEFAULT_BLOCK
 from acezero.agents.language_pod import PodSpec
 from acezero.agents.prompt_sections import prompt_sections
 from acezero.utils.cognitive_trace import split_reply
-from acezero.utils.curated_rules import CURATED_TAG
+from acezero.utils.curated_rules import CURATED_TAG, curated_test_rules
 from acezero.utils.rule_coverage import scenario_spec_rules
 
 _PLAYBOOK_SECTION = "strategies_and_hard_rules"
@@ -284,6 +284,9 @@ class WorkerAgent:
         # and parsing exactly.
         self.cognitive_trace = cognitive_trace
         self.last_curated_ids: list[str] = []
+        # features/red_curated_rules.feature R4: ids of the reviewed rules
+        # the last RED prompt showed.
+        self._red_curated_ids: list[str] = []
         # Ids of the bullets _get_bullets last returned, in the same order,
         # so the GREEN prompts can show each rule with the id the cognitive
         # trace acknowledges (features/cognitive_trace.feature part 2).
@@ -382,13 +385,20 @@ class WorkerAgent:
         """Send prompt size and section metadata to the optional event sink."""
         if self.event_sink is None:
             return
+        if method == "generate_test":
+            # features/red_curated_rules.feature R4: RED reports the reviewed
+            # rules its prompt showed, and leaves GREEN's retrieval state alone.
+            bullet_ids, curated_ids = [], list(self._red_curated_ids)
+        else:
+            bullet_ids = list(self.last_retrieved_bullet_ids)
+            curated_ids = list(self.last_curated_ids)
         data = {
             "method": method,
             "chars": len(prompt),
             "approx_tokens": (len(prompt) + 3) // 4,
             "sections": prompt_sections(prompt),
-            "bullet_ids": list(self.last_retrieved_bullet_ids),
-            "curated_ids": list(self.last_curated_ids),
+            "bullet_ids": bullet_ids,
+            "curated_ids": curated_ids,
         }
         try:
             self.event_sink("prompt_context", data)
@@ -428,7 +438,16 @@ class WorkerAgent:
             )
         if spec.dependency_context:
             parts.append(f"\n{spec.dependency_context}")
-        rules = self._get_test_bullets()
+        guidance = self._curated_test_guidance()
+        self._red_curated_ids = [entry["id"] for entry in guidance["served"]]
+        if guidance["served"]:
+            parts.append(
+                "\nReviewed test rules (a person approved each one; follow every one):\n"
+                + "\n".join(f"- [{e['id']}] {e['content']}" for e in guidance["served"])
+            )
+        rules = self._get_test_bullets(
+            served={entry["content"] for entry in guidance["served"]}
+        )
         if rules:
             parts.append("\nAssertion contract rules:\n" + "\n".join(f"- {r}" for r in rules))
         if spec.error_output:
@@ -819,9 +838,11 @@ class WorkerAgent:
             lines = [f"- {b}" for b in bullets]
         return "\nPlaybook guidance:\n" + "\n".join(lines)
 
-    def _get_test_bullets(self) -> list[str]:
+    def _get_test_bullets(self, served: set[str] = frozenset()) -> list[str]:
         # Learned rules are appended to the built-in defaults, never substituted
         # for them, so a playbook entry cannot silently disable a default rule.
+        # A curated rule already shown under "Reviewed test rules" (served) is
+        # not repeated (features/red_curated_rules.feature R2).
         defaults = list(_DEFAULT_TEST_RULES)
         if not self._playbook_manager:
             return defaults
@@ -833,9 +854,34 @@ class WorkerAgent:
             return defaults
         merged = list(defaults)
         for rule in learned:
-            if rule not in merged:
+            if rule not in merged and rule not in served:
                 merged.append(rule)
         return merged
+
+    def _curated_test_guidance(self) -> dict:
+        """features/red_curated_rules.feature: the playbook's curated test
+        rules that fit their budget (served) and those that don't (overflow).
+        Empty when there is no playbook or reading it fails (R3)."""
+        empty = {"served": [], "overflow": []}
+        if not self._playbook_manager or not self._playbook_id:
+            return empty
+        try:
+            from acezero.playbook.manager import rule_view
+
+            playbook = self._playbook_manager.get_playbook(self._playbook_id)
+            if playbook is None:
+                return empty
+            bullets = playbook.sections.get(_TEST_RULES_SECTION, [])
+            guidance = curated_test_rules([rule_view(bullet) for bullet in bullets])
+        except Exception:
+            return empty
+        if guidance["overflow"]:
+            logger.warning(
+                f"Curated test rules in playbook {self._playbook_id} "
+                f"exceed their character budget; not served first: "
+                f"{', '.join(guidance['overflow'])}"
+            )
+        return guidance
 
     def _context_from_map(self, failing_test_ids: list[str]) -> str:
         try:
