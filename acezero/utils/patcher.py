@@ -230,6 +230,23 @@ def outline(source: str) -> str:
         return ""
 
 
+def _is_outline_search(source: str, search: str) -> bool:
+    """Return whether nonempty SEARCH lines form a contiguous excerpt of the outline."""
+    search_lines = search.rstrip("\r\n").splitlines()
+    outline_lines = outline(source).splitlines()
+    if not search_lines:
+        return False
+
+    line_ranges = re.compile(r"\(lines \d+-\d+\)")
+    normalized_search = [line_ranges.sub("(lines #)", line) for line in search_lines]
+    normalized_outline = [line_ranges.sub("(lines #)", line) for line in outline_lines]
+    width = len(normalized_search)
+    return any(
+        normalized_outline[start:start + width] == normalized_search
+        for start in range(len(normalized_outline) - width + 1)
+    )
+
+
 def _scope_ranges(text: str, scope: str, label: str) -> tuple[list[tuple[int, int]], str]:
     """Return character ranges and the full dotted name for the uniquely named AST scope."""
     try:
@@ -346,7 +363,8 @@ def _apply_scoped_block(
             best_ratio = ratio
     start, end, ratio = best_start, best_end, best_ratio
     if start is not None and ratio >= fuzzy_threshold:
-        replacement = _replacement_with_line_ending(text[start:end], block.replace)
+        replacement = _shift_fuzzy_replacement(block.search, text[start:end], block.replace)
+        replacement = _replacement_with_line_ending(text[start:end], replacement)
         return text[:start] + replacement + text[end:]
 
     crossing = _ambiguous_locations(text, block.search, ranges=ranges, crossing=True)
@@ -366,7 +384,126 @@ def _apply_scoped_block(
     )
     if location_details:
         message += "\n" + "\n".join(location_details)
+    if _is_outline_search(text, block.search):
+        message += (
+            "\nThat SEARCH text is the file's outline from the prompt, not lines of "
+            "the file: copy the SEARCH text from the module itself."
+        )
+
     raise PatchError(message)
+
+def _indented_matches(text: str, search: str) -> list[tuple[int, int, str]]:
+    """Find line windows matching `search` with one common extra indentation prefix."""
+    search_lines = search.splitlines()
+    text_lines = text.splitlines(keepends=True)
+    if not search_lines or len(text_lines) < len(search_lines):
+        return []
+
+    offsets = [0, *accumulate(len(line) for line in text_lines)]
+    matches: list[tuple[int, int, str]] = []
+
+    def without_ending(line: str) -> str:
+        return line.rstrip("\r\n")
+
+    for start in range(len(text_lines) - len(search_lines) + 1):
+        candidate_lines = [without_ending(line) for line in text_lines[start:start + len(search_lines)]]
+        extra: str | None = None
+        for searched, candidate in zip(search_lines, candidate_lines, strict=True):
+            searched_body = without_ending(searched)
+            if not searched_body.strip(" \t"):
+                continue
+            searched_indent = searched_body[:len(searched_body) - len(searched_body.lstrip(" \t"))]
+            candidate_indent = candidate[:len(candidate) - len(candidate.lstrip(" \t"))]
+            if len(candidate_indent) <= len(searched_indent):
+                extra = None
+                break
+            extra = candidate_indent[:len(candidate_indent) - len(searched_indent)]
+            break
+        if not extra:
+            continue
+
+        for searched, candidate in zip(search_lines, candidate_lines, strict=True):
+            searched_body = without_ending(searched)
+            if not searched_body.strip(" \t"):
+                if candidate.strip(" \t"):
+                    break
+            elif candidate != extra + searched_body:
+                break
+        else:
+            matches.append((offsets[start], offsets[start + len(search_lines)], extra))
+    return matches
+
+
+def _indentation_description(extra: str) -> str:
+    """Describe the extra indentation in an ambiguity location."""
+    if extra and set(extra) == {" "}:
+        count, unit = len(extra), "space"
+    elif extra and set(extra) == {"\t"}:
+        count, unit = len(extra), "tab"
+    else:
+        count, unit = len(extra.expandtabs(8)), "space"
+
+    suffix = "" if count == 1 else "s"
+    return f"{count} {unit}{suffix}"
+
+
+def _apply_indented_replacements(
+    text: str,
+    matches: list[tuple[int, int, str]],
+    replacement_text: str,
+) -> str:
+    """Apply replacements to matches that share a common indentation prefix."""
+    extra = matches[0][2]
+    for start, end, _ in reversed(matches):
+        replacement = "".join(
+            (extra if line.strip(" \t\r\n") else "") + line
+            for line in replacement_text.splitlines(keepends=True)
+        )
+        replacement = _replacement_with_line_ending(text[start:end], replacement)
+        text = text[:start] + replacement + text[end:]
+    return text
+
+
+def _indented_match_locations(
+    text: str,
+    matches: list[tuple[int, int, str]],
+) -> list[str]:
+    """Describe indented matches by line and their enclosing scope."""
+    scopes: list[tuple[int, int, tuple[str, ...]]] = []
+    scope_info_available = False
+    try:
+        tree = ast.parse(text)
+        scope_info_available = True
+        pending = [(child, ()) for child in reversed(_statement_children(tree))]
+        while pending:
+            node, parents = pending.pop()
+            scope_path = parents
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                scope_path = (*parents, node.name)
+                scopes.append(
+                    (_definition_start_line(node), node.end_lineno or node.lineno, scope_path)
+                )
+            pending.extend(
+                (child, scope_path)
+                for child in reversed(_statement_children(node))
+            )
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        scopes = []
+
+    locations: list[str] = []
+    for start, _, extra in matches:
+        line = text.count("\n", 0, start) + 1
+        enclosing = [scope for scope in scopes if scope[0] <= line <= scope[1]]
+        deepest = max(enclosing, key=lambda scope: len(scope[2]), default=None)
+        where = (
+            f", in {'.'.join(deepest[2])}"
+            if deepest is not None
+            else ", at module level" if scope_info_available else ""
+        )
+        locations.append(
+            f"  line {line}{where}, indented {_indentation_description(extra)}\n"
+        )
+    return locations
 
 
 def _apply_one_block(
@@ -379,25 +516,47 @@ def _apply_one_block(
     no exact match falls back to a fuzzy window. Raises `PatchError` on
     ambiguity or no acceptable match."""
     if block.all_matches:
+        full_scope: str | None = None
         if block.scope is not None:
             ranges, full_scope = _scope_ranges(text, block.scope, label)
             positions = _positions_in_ranges(text, block.search, ranges)
-            if not positions:
-                raise PatchError(
-                    f"{label}: SEARCH text after '### ALL' not found exactly in {full_scope} ('### ALL' "
-                    f"never matches fuzzily). Copy the SEARCH text verbatim from the "
-                    f"current file. SEARCH was:\n{block.search}"
-                )
+        else:
+            ranges = [(0, len(text))]
+            positions = _positions_in_ranges(text, block.search, ranges)
+
+        if positions:
             for position in reversed(positions):
                 text = text[:position] + block.replace + text[position + len(block.search):]
             return text
-        if block.search not in text:
-            raise PatchError(
-                f"{label}: SEARCH text after '### ALL' not found exactly ('### ALL' "
-                f"never matches fuzzily). Copy the SEARCH text verbatim from the "
-                f"current file. SEARCH was:\n{block.search}"
+
+        indented: list[tuple[int, int, str]] = []
+        for range_start, range_end in ranges:
+            indented.extend(
+                (range_start + start, range_start + end, extra)
+                for start, end, extra in _indented_matches(
+                    text[range_start:range_end], block.search,
+                )
             )
-        return text.replace(block.search, block.replace)
+
+        if indented:
+            indentations = {extra for _, _, extra in indented}
+            if len(indentations) > 1:
+                locations = _indented_match_locations(text, indented)
+                raise PatchError(
+                    f"{label}: SEARCH text after '### ALL' is not in the file as written, but matches once "
+                    f"indented at {len(indentations)} different indentations -- '### ALL' changes matches at "
+                    f"one indentation only; use one block per indentation:\n"
+                    f"{''.join(locations)}{block.search}"
+                )
+
+            return _apply_indented_replacements(text, indented, block.replace)
+
+        scope_description = f" in {full_scope}" if full_scope is not None else ""
+        raise PatchError(
+            f"{label}: SEARCH text after '### ALL' not found exactly{scope_description} ('### ALL' "
+            f"never matches fuzzily). Copy the SEARCH text verbatim from the "
+            f"current file. SEARCH was:\n{block.search}"
+        )
 
     if block.scope is not None:
         return _apply_scoped_block(text, block, label, fuzzy_threshold)
@@ -408,10 +567,24 @@ def _apply_one_block(
     if count == 1:
         return text.replace(block.search, block.replace, 1)
 
+    indented_matches = _indented_matches(text, block.search)
+    if len(indented_matches) > 1:
+        locations = _indented_match_locations(text, indented_matches)
+
+        raise PatchError(
+            f"{label}: SEARCH text is not in the file as written, but matches "
+            f"{len(indented_matches)} locations once indented (ambiguous) "
+            f"-- copy it with the file's indentation and enough context to match once:\n"
+            f"{''.join(locations)}{block.search}"
+        )
+    if indented_matches:
+        return _apply_indented_replacements(text, indented_matches, block.replace)
+
     start, end, ratio = _best_fuzzy_match(text, block.search)
     if start is None or ratio < fuzzy_threshold:
-        raise _not_found_error(block, label, ratio, fuzzy_threshold)
-    replacement = _replacement_with_line_ending(text[start:end], block.replace)
+        raise _not_found_error(block, label, ratio, fuzzy_threshold, text)
+    replacement = _shift_fuzzy_replacement(block.search, text[start:end], block.replace)
+    replacement = _replacement_with_line_ending(text[start:end], replacement)
     return text[:start] + replacement + text[end:]
 
 
@@ -512,13 +685,20 @@ def _not_found_error(
     label: str,
     ratio: float,
     fuzzy_threshold: float,
+    source: str,
 ) -> PatchError:
-    return PatchError(
+    message = (
         f"{label}: SEARCH text not found in the current "
         f"file, even fuzzily (best match ratio "
         f"{ratio:.2f} < {fuzzy_threshold}). Copy the SEARCH text "
         f"verbatim from the current file. SEARCH was:\n{block.search}"
     )
+    if _is_outline_search(source, block.search):
+        message += (
+            "\nThat SEARCH text is the file's outline from the prompt, not lines of "
+            "the file: copy the SEARCH text from the module itself."
+        )
+    return PatchError(message)
 
 
 # --- Python validation ----------------------------------------------------
@@ -816,6 +996,41 @@ def _replacement_with_line_ending(matched: str, replacement: str) -> str:
     if replacement and line_ending and not replacement.endswith(("\n", "\r")):
         return replacement + line_ending
     return replacement
+
+
+def _shift_fuzzy_replacement(search: str, matched: str, replacement: str) -> str:
+    """Return a fuzzy replacement shifted by the match's indentation difference."""
+    search_lines = search.splitlines()
+    matched_lines = matched.splitlines()
+    difference = ""
+    increase = True
+
+    for searched, candidate in zip(search_lines, matched_lines, strict=False):
+        if not searched.strip(" \t") or not candidate.strip(" \t"):
+            continue
+        search_indent = searched[:len(searched) - len(searched.lstrip(" \t"))]
+        matched_indent = candidate[:len(candidate) - len(candidate.lstrip(" \t"))]
+        if matched_indent.startswith(search_indent):
+            difference = matched_indent[len(search_indent):]
+        elif search_indent.startswith(matched_indent):
+            difference = search_indent[len(matched_indent):]
+            increase = False
+        break
+
+    if not difference:
+        return replacement
+
+    shifted = []
+    for line in replacement.splitlines(keepends=True):
+        if not line.strip(" \t\r\n"):
+            shifted.append(line)
+            continue
+        if increase:
+            shifted.append(difference + line)
+            continue
+        indent = line[:len(line) - len(line.lstrip(" \t"))]
+        shifted.append(line[len(difference):] if indent.startswith(difference) else line)
+    return "".join(shifted)
 
 
 def _window_ratio(candidate: str, search: str) -> float:
