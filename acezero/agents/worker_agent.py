@@ -205,6 +205,16 @@ def _previous_attempts_instruction(previous_attempts: list[str] | None) -> str:
     return "\n".join(lines)
 
 
+def _failure_output_heading(error_output: str) -> str:
+    """Distinguish rejected patches from test failures in prompt feedback."""
+    if error_output.startswith("PATCH_APPLY_FAILED: "):
+        return (
+            "Patch failure output (your SEARCH/REPLACE blocks were rejected, "
+            "so nothing was changed and no test ran):"
+        )
+    return "Test failure output:"
+
+
 _DEFAULT_TEST_RULES = [
     (
         "Assert PROPERTIES not exact value when multiple correct outputs exist "
@@ -532,7 +542,8 @@ class WorkerAgent:
         if attempts_instruction:
             parts.append(attempts_instruction)
         if error_output:
-            parts.append(f"\nTest failure output:\n{error_output}")
+            heading = _failure_output_heading(error_output)
+            parts.append(f"\n{heading}\n{error_output}")
         if bullets:
             parts.append(self._guidance(bullets))
         parts.append(
@@ -606,7 +617,8 @@ class WorkerAgent:
         if test_code:
             parts.append(f"\nTest file to satisfy:\n```python\n{test_code}\n```")
         if error_output:
-            parts.append(f"\nTest failure output:\n{error_output}")
+            heading = _failure_output_heading(error_output)
+            parts.append(f"\n{heading}\n{error_output}")
         if bullets:
             parts.append(self._guidance(bullets))
         ran_marker_instruction = (

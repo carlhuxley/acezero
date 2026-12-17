@@ -77,6 +77,10 @@
 #     outline from before an earlier block changed the file. It applies
 #     to both not-found errors (with and without '### IN').
 #
+# Since features/patcher_scoped_reindent.feature [R3], an error listing
+# places that are all inside a def or class also suggests '### IN'; the
+# two scenarios here that list such places were updated to match.
+#
 # Pinned text: the '### ALL' not-found message is unchanged. Two tests in
 # tests/test_patcher_all_matches.py pin it with a different SEARCH text,
 # so ace tdd's pinned-text check sees a difference that isn't one:
@@ -231,6 +235,7 @@ Feature: Patches written without their indentation land where the model meant
       block 1/1: SEARCH text is not in the file as written, but matches 2 locations once indented (ambiguous) -- copy it with the file's indentation and enough context to match once:
         line 2, in A.f, indented 4 spaces
         line 8, in B.Inner.f, indented 8 spaces
+      Or put '### IN: <name>' (a name from the list above) on the line before <<<<<<< SEARCH to search only inside that def or class.
       def f(self):
           return 0
       """
@@ -263,6 +268,7 @@ Feature: Patches written without their indentation land where the model meant
       block 1/1: SEARCH text is not in the file as written, but matches 2 locations once indented (ambiguous) -- copy it with the file's indentation and enough context to match once:
         line 2, in A.f, indented 4 spaces
         line 7, in B.f, indented 4 spaces
+      Or put '### IN: <name>' (a name from the list above) on the line before <<<<<<< SEARCH to search only inside that def or class.
       def f(self):
           return 0
       """

@@ -42,6 +42,7 @@
 #          ("Already-built sibling modules", "Sibling modules"),
 #          ("Test file to satisfy:", "Test file"),
 #          ("Test failure output:", "Test failure output"),
+#          ("Patch failure output", "Patch failure output"),   (part 2, R5)
 #          ("Lint findings (ruff)", "Lint findings"),
 #          ("Playbook guidance:", "Playbook guidance"),
 #          ("Assertion contract rules:", "Assertion contract rules"),
@@ -56,6 +57,23 @@
 #   [R4] Two sections may share a name (a prompt with two "Existing file
 #        (" blocks gives two "Existing file" sections); they are not
 #        merged.
+#
+# ---------------------------------------------------------------------------
+# Part 2 (spec 2026-12-17): the patch failure heading. Build with
+# --scenario "A patch failure is its own section" and the command above,
+# but with --test tests/test_prompt_sections_patch_failure.py: the table
+# size test below lives in tests/test_prompt_sections.py, and a build
+# can't start while its own test file fails nor pass while it expects 16. features/green_patch_failure_label.feature gives GREEN's patch
+# prompts a new heading for a rejected patch, "Patch failure output (your
+# SEARCH/REPLACE blocks were rejected, ...):". Without an entry here it
+# would be counted as part of the "Test file" section before it.
+#   [R5] SECTION_HEADERS gains ("Patch failure output", "Patch failure output")
+#        right after ("Test failure output:", "Test failure output"), so it
+#        has 17 pairs. Nothing else changes.
+#        This changes part 1's table: R2's list and the scenario "The
+#        header table is exact" now say 17 pairs, and its test,
+#        tests/test_prompt_sections.py::test_header_registry_and_lint_and_current_code_section_sizes,
+#        is updated by hand to match.
 #
 # Not in scope: token counts (the caller estimates them from chars);
 # calling it from WorkerAgent (features/worker_agent.feature R5).
@@ -78,7 +96,7 @@ Feature: A worker prompt is split into named, sized sections
 
   @rule-R2
   Scenario: The header table is exact
-    Then SECTION_HEADERS has 16 pairs, its first is ("Existing module (", "Existing module") and its last is ("COGNITIVE TRACE", "Cognitive trace")
+    Then SECTION_HEADERS has 17 pairs, its first is ("Existing module (", "Existing module") and its last is ("COGNITIVE TRACE", "Cognitive trace")
     And prompt_sections("Lint findings (ruff) in the module; fix each one:\n- line 1: F401\n") == [{"name": "Lint findings", "chars": 65}]
     And prompt_sections("  Current code:\nx = 1\n") == [{"name": "Current code", "chars": 22}]
 
@@ -102,3 +120,9 @@ Feature: A worker prompt is split into named, sized sections
     Then every import is from the standard library and none is from acezero
     And its top-level function, class and assigned names not starting with "_" are exactly {"SECTION_HEADERS", "prompt_sections"}
     And prompt_sections has exactly one parameter, prompt, positional, annotated str, with no default
+
+  @rule-R5
+  Scenario: A patch failure is its own section
+    Given prompt = "Modify the EXISTING module below.\nFeature: add\n\nTest file to satisfy:\n```python\ndef test_add():\n    assert add(1, 2) == 3\n```\n\nPatch failure output (your SEARCH/REPLACE blocks were rejected, so nothing was changed and no test ran):\nPATCH_APPLY_FAILED: block 1/1: SEARCH text not found\n\nOutput ONLY one or more SEARCH/REPLACE blocks\n"
+    Then [s["name"] for s in prompt_sections(prompt)] == ["Task", "Test file", "Patch failure output", "Output format"]
+    And SECTION_HEADERS has ("Patch failure output", "Patch failure output") right after ("Test failure output:", "Test failure output")

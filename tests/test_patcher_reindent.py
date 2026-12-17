@@ -123,6 +123,8 @@ def test_apply_patch_refuses_ambiguous_reindent_matches_with_locations():
         "-- copy it with the file's indentation and enough context to match once:\n"
         "  line 2, in A.f, indented 4 spaces\n"
         "  line 8, in B.Inner.f, indented 8 spaces\n"
+        "Or put '### IN: <name>' (a name from the list above) on the line before "
+        "<<<<<<< SEARCH to search only inside that def or class.\n"
         "def f(self):\n"
         "    return 0"
     )
@@ -148,6 +150,8 @@ def test_apply_patch_refuses_same_depth_reindent_matches_with_exact_locations():
         "-- copy it with the file's indentation and enough context to match once:\n"
         "  line 2, in A.f, indented 4 spaces\n"
         "  line 7, in B.f, indented 4 spaces\n"
+        "Or put '### IN: <name>' (a name from the list above) on the line before "
+        "<<<<<<< SEARCH to search only inside that def or class.\n"
         "def f(self):\n"
         "    return 0"
     )

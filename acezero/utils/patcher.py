@@ -352,6 +352,25 @@ def _apply_scoped_block(
         position = positions[0]
         return text[:position] + block.replace + text[position + len(block.search):]
 
+    indented: list[tuple[int, int, str]] = []
+    for range_start, range_end in ranges:
+        indented.extend(
+            (range_start + start, range_start + end, extra)
+            for start, end, extra in _indented_matches(
+                text[range_start:range_end], block.search,
+            )
+        )
+    if len(indented) > 1:
+        locations = _indented_match_locations(text, indented)
+        raise PatchError(
+            f"{label}: SEARCH text is not in {full_scope} as written, but matches "
+            f"{len(indented)} locations in it once indented (ambiguous) "
+            f"-- copy it with the file's indentation and enough context to match once:\n"
+            f"{''.join(locations)}{block.search}"
+        )
+    if indented:
+        return _apply_indented_replacements(text, indented, block.replace)
+
     best_start: int | None = None
     best_end: int | None = None
     best_ratio = 0.0
@@ -570,12 +589,18 @@ def _apply_one_block(
     indented_matches = _indented_matches(text, block.search)
     if len(indented_matches) > 1:
         locations = _indented_match_locations(text, indented_matches)
+        every_location_has_scope = all(", in " in location for location in locations)
+        scope_guidance = (
+            "Or put '### IN: <name>' (a name from the list above) on the line before <<<<<<< SEARCH to search only inside that def or class.\n"
+            if every_location_has_scope
+            else ""
+        )
 
         raise PatchError(
             f"{label}: SEARCH text is not in the file as written, but matches "
             f"{len(indented_matches)} locations once indented (ambiguous) "
             f"-- copy it with the file's indentation and enough context to match once:\n"
-            f"{''.join(locations)}{block.search}"
+            f"{''.join(locations)}{scope_guidance}{block.search}"
         )
     if indented_matches:
         return _apply_indented_replacements(text, indented_matches, block.replace)

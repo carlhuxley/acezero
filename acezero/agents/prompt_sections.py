@@ -17,6 +17,7 @@ SECTION_HEADERS = (
     ("Already-built sibling modules", "Sibling modules"),
     ("Test file to satisfy:", "Test file"),
     ("Test failure output:", "Test failure output"),
+    ("Patch failure output", "Patch failure output"),
     ("Lint findings (ruff)", "Lint findings"),
     ("Playbook guidance:", "Playbook guidance"),
     ("Assertion contract rules:", "Assertion contract rules"),

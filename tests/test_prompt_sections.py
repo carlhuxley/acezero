@@ -10,7 +10,7 @@ from acezero.agents.prompt_sections import SECTION_HEADERS, prompt_sections
 
 
 def test_header_registry_and_lint_and_current_code_section_sizes():
-    assert len(SECTION_HEADERS) == 16
+    assert len(SECTION_HEADERS) == 17
     assert all(len(pair) == 2 for pair in SECTION_HEADERS)
     assert SECTION_HEADERS[0] == ("Existing module (", "Existing module")
     assert SECTION_HEADERS[-1] == ("COGNITIVE TRACE", "Cognitive trace")
