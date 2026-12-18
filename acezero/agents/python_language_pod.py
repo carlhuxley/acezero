@@ -909,11 +909,16 @@ class PythonLanguagePod:
                         spec, f"output is not valid Python: {syntax_error}"
                     )
         except Exception as exc:
-            if not self.last_gates or self.last_gates[-1]["gate"] != "model reply":
+            last_gate = self.last_gates[-1]["gate"] if self.last_gates else None
+            model_reply_failed = last_gate != "model reply"
+            if model_reply_failed:
                 self._record_gate("model reply", False, str(exc))
-            self._record_usage(spec.cycle_number)
             if isinstance(exc, ForbiddenImportError):
+                self._record_usage(spec.cycle_number)
                 return None, PhaseResult(passed=False, output="", error=f"ForbiddenImport: {exc}")
+            if model_reply_failed:
+                return None, self._refactor_skipped(spec, f"model reply failed: {exc}")
+            self._record_usage(spec.cycle_number)
             return None, PhaseResult(passed=False, output="", error=str(exc))
         return refactored_code, None
 
