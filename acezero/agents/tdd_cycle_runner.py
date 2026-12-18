@@ -773,6 +773,7 @@ class TDDCycleRunner:
         refactor_result = self._run_phase(
             "REFACTOR", lambda: self._pod.run_refactor(spec), spec.cycle_number, spec=spec
         )
+        self._mutation_advice(spec)
 
         cycle_result = CycleResult(
             success=refactor_result.passed,
@@ -796,6 +797,30 @@ class TDDCycleRunner:
         self._log(spec, cycle_result)
         self._emit_cycle_completed(spec, cycle_result, time.monotonic() - cycle_start)
         return cycle_result
+
+    def _mutation_advice(self, spec: PodSpec) -> None:
+        """features/mutation_advice.feature (glue): once the cycle's code is
+        final, ask the pod which of the lines it wrote no test checks, and
+        log the answer as a mutation_advice event. Advice only: a failure
+        here is logged and the cycle goes on."""
+        advise = getattr(self._pod, "mutation_advice", None)
+        if not callable(advise):
+            return
+        try:
+            advice = advise(spec)
+        except Exception:
+            logger.warning("TDDCycleRunner: mutation advice failed", exc_info=True)
+            return
+        if not advice:
+            return
+        logger.info(
+            "TDDCycleRunner: cycle %s mutation advice: %d mutant(s), %d survived",
+            spec.cycle_number, advice["mutants"], len(advice["survivors"]),
+        )
+        self._emit_event_log(
+            "mutation_advice", scenario=spec.scenario_name or spec.feature_requirement,
+            cycle=spec.cycle_number, data=advice,
+        )
 
     # ------------------------------------------------------------------
     # Learning loop (Reflector → Curator → playbook write)

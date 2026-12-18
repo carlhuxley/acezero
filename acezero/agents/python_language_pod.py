@@ -29,6 +29,7 @@ from acezero.utils.ast_shape import ProtectedShape, diff_protected_shapes, extra
 from acezero.utils.call_trace import failed_test_ids, functions_run
 from acezero.utils.cognitive_trace import check_reply, split_reply
 from acezero.utils.missing_imports import add_missing_imports, add_spec_imports, spec_imports
+from acezero.utils.mutants import changed_lines, line_mutants, mutation_report
 from acezero.utils.patcher import apply_multi_file_patch, apply_patch
 from acezero.utils.pytest_digest import failure_digest
 from acezero.utils.red_append import merge_red_reply
@@ -96,6 +97,8 @@ class PythonLanguagePod:
         package_layout: bool = False,
         lint_in_cycle: bool = False,
         lint_docstrings: bool = False,
+        mutation_advice: bool = False,
+        mutation_limit: int = 10,
         src_dir: Path | None = None,
         import_allow: Iterable[str] = (),
         source_packages: Iterable[Path] = (),
@@ -111,6 +114,11 @@ class PythonLanguagePod:
         self._lint_in_cycle = lint_in_cycle
         self._lint_docstrings = lint_docstrings
         self._docstring_baselines: dict[str, str | None] = {}
+        # features/mutation_advice.feature (glue): off unless configured;
+        # survivors collect here for the end-of-build report.
+        self._mutation_advice = mutation_advice
+        self._mutation_limit = mutation_limit
+        self.mutation_findings: list[dict[str, object]] = []
         # Package layout (.ace/config.yaml `sandbox_layout: package`): stage
         # every file under its project-relative path instead of a flat
         # basename namespace, so a package-structured project (src.* imports,
@@ -901,11 +909,16 @@ class PythonLanguagePod:
                         spec, f"output is not valid Python: {syntax_error}"
                     )
         except Exception as exc:
-            if not self.last_gates or self.last_gates[-1]["gate"] != "model reply":
+            last_gate = self.last_gates[-1]["gate"] if self.last_gates else None
+            model_reply_failed = last_gate != "model reply"
+            if model_reply_failed:
                 self._record_gate("model reply", False, str(exc))
-            self._record_usage(spec.cycle_number)
             if isinstance(exc, ForbiddenImportError):
+                self._record_usage(spec.cycle_number)
                 return None, PhaseResult(passed=False, output="", error=f"ForbiddenImport: {exc}")
+            if model_reply_failed:
+                return None, self._refactor_skipped(spec, f"model reply failed: {exc}")
+            self._record_usage(spec.cycle_number)
             return None, PhaseResult(passed=False, output="", error=str(exc))
         return refactored_code, None
 
@@ -961,6 +974,86 @@ class PythonLanguagePod:
         if result.passed:
             commit_to_disk(refactored_code, spec.implementation_file)
         self._record_usage(spec.cycle_number)
+        return result
+
+    def mutation_advice(self, spec: PodSpec) -> dict | None:
+        """features/mutation_advice.feature (glue): mutants of the lines this
+        cycle wrote, each run in the sandbox against the module's own test
+        file. A mutant whose run passes survived: no test checks that line.
+        Advice only -- it never changes the cycle's outcome or its files.
+        None when off, or when the cycle left the implementation unchanged.
+        The guard tests of other modules are not run, to keep each mutant
+        to one short test run. "seconds" is the time all the mutants took."""
+        if not self._mutation_advice or not spec.implementation_file.exists():
+            return None
+        start = self._cycle_start_impl.get((str(spec.implementation_file), spec.cycle_number))
+        final = spec.implementation_file.read_text()
+        if start is None or final == start:
+            return None
+        mutants = line_mutants(final, changed_lines(start, final), limit=self._mutation_limit)
+        impl_key = self._key(spec.implementation_file)
+        files = self._sibling_files(spec)
+        if spec.test_file.exists():
+            files[self._key(spec.test_file)] = spec.test_file.read_text()
+        started = time.monotonic()
+        outcomes = self._mutant_outcomes(spec, files, impl_key, final, mutants)
+        seconds = round(time.monotonic() - started, 3)
+        if outcomes is None:
+            logger.warning("PythonLanguagePod: mutation advice skipped: the tests fail without a mutant")
+            return {
+                "mutants": len(mutants), "killed": 0, "errors": 0, "survivors": [],
+                "seconds": seconds, "skipped": "the tests fail without a mutant",
+                "gate": {"gate": "mutation", "passed": True, "detail": ""},
+            }
+        survivors = [
+            {"line": mutant["line"], "description": mutant["description"]}
+            for mutant, outcome in zip(mutants, outcomes, strict=True)
+            if outcome == "survived"
+        ]
+        errors = outcomes.count("error")
+        report = mutation_report(impl_key, survivors)
+        self.mutation_findings.extend({"path": impl_key, **survivor} for survivor in survivors)
+        return {
+            "mutants": len(mutants),
+            "killed": outcomes.count("killed"),
+            "errors": errors,
+            "survivors": survivors,
+            "seconds": seconds,
+            "gate": {"gate": "mutation", "passed": not survivors, "detail": report},
+        }
+
+    def _mutant_outcomes(
+        self, spec: PodSpec, files: dict[str, str], impl_key: str, final: str, mutants: list[dict],
+    ) -> list[str] | None:
+        """One outcome per mutant ("survived", "killed" or "error"), or None
+        when the tests fail without a mutant. All in one sandbox session
+        when the orchestrator can (run_mutants); otherwise one pulse each."""
+        if not mutants:
+            return []
+        test_ids = [self._key(spec.test_file)] if spec.test_file.exists() else []
+        module = impl_key.removesuffix(".py").replace("/", ".").removesuffix(".__init__")
+        try:
+            outcomes = self._orchestrator.run_mutants(
+                {**files, impl_key: final}, test_ids, module, [m["source"] for m in mutants],
+            )
+        except NotImplementedError:
+            outcomes = False
+        except Exception as exc:  # a session that can't run kills nothing
+            logger.warning("PythonLanguagePod: mutant session failed: %s", exc)
+            return ["error"] * len(mutants)
+        if outcomes is None or (isinstance(outcomes, list) and len(outcomes) == len(mutants)):
+            return outcomes
+        result: list[str] = []
+        for mutant in mutants:
+            try:
+                pulse = self._sandbox_run(
+                    "mutation", self._orchestrator.pulse, {**files, impl_key: mutant["source"]},
+                )
+            except Exception as exc:  # a run that can't finish kills nothing
+                logger.warning("PythonLanguagePod: mutant run failed: %s", exc)
+                result.append("error")
+                continue
+            result.append("survived" if pulse.passed else "killed")
         return result
 
     def _refactor_skipped(self, spec: PodSpec, reason: str) -> PhaseResult:

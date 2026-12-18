@@ -376,6 +376,7 @@ def build_agent(
         worker, config.project_root, orchestrator, use_patch_mode=config.diff_editing,
         package_layout=config.sandbox_layout == "package", lint_in_cycle=config.lint_in_cycle,
         lint_docstrings=config.lint_docstrings,
+        mutation_advice=config.mutation_advice, mutation_limit=config.mutation_limit,
         src_dir=config.src_dir, import_allow=tuple(config.import_allow),
         source_packages=_source_package_dirs(config.sandbox_source_packages),
     )

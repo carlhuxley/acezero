@@ -115,8 +115,44 @@
 #
 # Import as:
 #   from acezero.utils.curated_rules import (
-#       CURATED_TAG, GREEN_SECTIONS, curated_guidance, curated_hashes,
-#       evictable, is_curated, merge_guidance)
+#       CURATED_TAG, GREEN_SECTIONS, TEST_SECTION, curated_guidance,
+#       curated_hashes, curated_test_rules, evictable, is_curated,
+#       merge_guidance)
+#
+# ---------------------------------------------------------------------------
+# Part 2 (spec 2026-12-17): RED's curated rules. Build with the command
+# above and --skip-passed; its scenarios go in tests/test_curated_rules.py
+# with part 1's.
+#
+# RED's prompt lists every test_assertion_rules bullet under "Assertion
+# contract rules:", in playbook order. Checked 2026-12-17: ACE's own
+# playbook has 124 of them (39,797 characters), and its 10 curated ones sit
+# at positions 64 to 123, marked no differently from the rest. Curated rule
+# ctx-03876 (start every new test file with the SPDX lines) was curated on
+# 2026-12-09; every one of the 6 test files RED created after that still
+# needed the build's header step to add them. features/red_curated_rules.feature
+# shows RED its curated rules first, in a section of their own; this part
+# chooses them.
+#   [R1] TEST_SECTION = "test_assertion_rules".
+#        curated_test_rules(bullets, *, max_chars=4000) -> dict
+#        {"served": [{"id", "content"}, ...], "overflow": [id, ...]}, with
+#        bullets as in part 1. It takes the curated bullets whose section is
+#        TEST_SECTION, in the order given (the playbook's own order). Its
+#        budget works as curated_guidance's: walking that order, a bullet is
+#        served while the running total of served content lengths stays <=
+#        max_chars; once one does not fit, it and every later one go to
+#        overflow, in order. Both lists are always present, [] when empty.
+#        ValueError when max_chars is below 1. Neither input is mutated.
+#   [R2] curated_guidance is unchanged: it still leaves TEST_SECTION out
+#        (part 1's scenario "Test assertion rules are left to RED"). The
+#        comment on GREEN_SECTIONS changes to say that RED serves its
+#        curated rules first, through curated_test_rules.
+#
+# How the steps map onto the code (part 2): a bullet is a dict built in
+# the test, {"id", "section", "content", "tags"}; "curated" means tags
+# ["curated"], "uncurated" means tags []. "with N characters" means content
+# of exactly N characters. "served ids" is [e["id"] for e in
+# result["served"]].
 
 Feature: Serve human-reviewed rules on every GREEN step
   As ACE
@@ -170,3 +206,39 @@ Feature: Serve human-reviewed rules on every GREEN step
     Given events: PATTERN_LEARNED with payload source "curation_directive" and content_hash "h1", PATTERN_LEARNED with no source and content_hash "h2", PLAYBOOK_BULLET_DEPRECATED with content_hash "h3", PATTERN_LEARNED source "curation_directive" content_hash "h4", and another with content_hash "h1"
     When curated_hashes(events) is called
     Then the result is ["h1", "h4"]
+
+  @rule-R1
+  Scenario: RED's curated rules are the curated test assertion rules, in playbook order
+    Given bullets in this order: t1 test_assertion_rules curated, s1 strategies_and_hard_rules curated, t2 test_assertion_rules uncurated, t3 test_assertion_rules curated
+    When curated_test_rules(bullets) is called
+    Then served ids are ["t1", "t3"] with each bullet's content
+    And overflow is []
+
+  @rule-R1
+  Scenario: RED's curated rules stop at the character budget without skipping ahead
+    Given curated test_assertion_rules bullets a with 30 characters, b with 30 characters and c with 5 characters, in that order
+    When curated_test_rules(bullets, max_chars=40) is called
+    Then served ids are ["a"] and overflow is ["b", "c"]
+
+  @rule-R1
+  Scenario: A budget that fits RED's curated rules exactly serves them
+    Given curated test_assertion_rules bullets a with 20 characters and b with 20 characters
+    When curated_test_rules(bullets, max_chars=40) is called
+    Then served ids are ["a", "b"] and overflow is []
+
+  @rule-R1
+  Scenario: No curated test rules gives empty lists
+    When curated_test_rules is called on [], on one uncurated test_assertion_rules bullet and on one curated strategies_and_hard_rules bullet
+    Then all three results are {"served": [], "overflow": []}
+
+  @rule-R1
+  Scenario: A non-positive budget for RED's rules is refused
+    When curated_test_rules is called with max_chars 0
+    Then it raises ValueError
+
+  @rule-R2
+  Scenario: GREEN's curated guidance still leaves test rules out
+    Given a curated test_assertion_rules bullet t1 and a curated code_snippets bullet c1
+    When curated_guidance is called
+    Then served ids are ["c1"] and overflow is []
+    And TEST_SECTION is "test_assertion_rules" and is not in GREEN_SECTIONS

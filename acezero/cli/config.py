@@ -80,6 +80,12 @@ class ProjectConfig:
     # the docstrings (ruff D100-D107) missing on the lines the build wrote
     # in its implementation files. Off by default.
     lint_docstrings: bool = False
+    # features/mutation_advice.feature: after each cycle that changed the
+    # implementation, run up to mutation_limit mutants of the lines it wrote
+    # against the module's own tests and report the survivors (advice only:
+    # never fails a cycle). Off by default.
+    mutation_advice: bool = False
+    mutation_limit: int = 10
     # existing files `ace tdd --edit` lets GREEN patch alongside the
     # feature's own implementation file (PodSpec.extra_target_files).
     # CLI-only, not read from .ace/config.yaml -- which files a coordinated
@@ -246,6 +252,8 @@ class ProjectConfig:
             cognitive_trace=bool(raw.get("cognitive_trace", False)),
             lint_in_cycle=bool(raw.get("lint_in_cycle", False)),
             lint_docstrings=bool(raw.get("lint_docstrings", False)),
+            mutation_advice=bool(raw.get("mutation_advice", False)),
+            mutation_limit=_mutation_limit(raw.get("mutation_limit", 10)),
             curator_mode=curator_mode,
             dream_engine=dream_engine,
             sandbox_layout=sandbox_layout,
@@ -263,6 +271,13 @@ class ProjectConfig:
             if hasattr(mode, "validate"):
                 mode.validate(config)
         return config
+
+
+def _mutation_limit(value: object) -> int:
+    """mutation_limit: a whole number of mutants per cycle, at least 1."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"mutation_limit: must be a whole number of at least 1, got {value!r}")
+    return value
 
 
 def _validate_model_ref(field_name: str, value: object) -> str:
