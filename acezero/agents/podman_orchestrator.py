@@ -117,6 +117,21 @@ class PodmanOrchestrator:
             self.start()
         return trace(files, test_ids, targets)
 
+    def run_mutants(
+        self, files: dict[str, str], test_ids: list[str], module: str, mutants: list[str],
+    ) -> list[str] | None:
+        """The runner's run_mutants outcomes (features/mutation_advice.feature,
+        glue): one outcome per mutant, or None when the baseline failed.
+        Raises NotImplementedError when the runner has none
+        (SubprocessRunner, other languages), so the caller pulses each
+        mutant instead."""
+        run = getattr(self._runner, "run_mutants", None)
+        if run is None:
+            raise NotImplementedError("this runner has no run_mutants")
+        if not self._started:
+            self.start()
+        return run(files, test_ids, module, mutants)
+
     def _to_phase_result(self, raw: PulseResult) -> PhaseResult:
         pytest_passed = raw.exit_code == 0
         if raw.bandit_high > 0:

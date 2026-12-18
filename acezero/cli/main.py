@@ -998,6 +998,14 @@ def _build_feature(
         _build_step(events, "finish", "lint", None if lint is None else not lint,
                     "no ruff, or no file to lint" if lint is None else f"{len(lint)} finding(s) left",
                     findings=lint or [])
+        # features/mutation_advice.feature (glue): the build's survivors.
+        mutation_findings = getattr(handle.runner._pod, "mutation_findings", None)
+        if config.mutation_advice and mutation_findings is not None:
+            print(f"  Mutation advice: {len(mutation_findings)} line(s) no test checks")
+            for f in mutation_findings:
+                print(f"    {f['path']}:{f['line']}: {f['description']} survived")
+            _build_step(events, "finish", "mutation", not mutation_findings,
+                        f"{len(mutation_findings)} survivor(s)", findings=list(mutation_findings))
         if result.success:
             after_lint = {key: _read_or_none(path) for key, path in snapshot_files.items()}
             lint = _recheck_lint_fixes(

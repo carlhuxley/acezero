@@ -40,3 +40,10 @@ lint_docstrings: true
 license_header:
   - "# SPDX-FileCopyrightText: 2025 Carl Huxley"
   - "# SPDX-License-Identifier: Apache-2.0"
+
+# After each cycle that changed the implementation, run up to
+# mutation_limit mutants of the lines it wrote against the module's own
+# tests, and report the ones no test catches (features/mutation_advice.feature).
+# Advice only: it never fails a cycle.
+mutation_advice: true
+mutation_limit: 10

@@ -49,6 +49,10 @@
 # Steps that happen before the log can open are kept and emitted, in
 # order, right after build_start.
 #
+# 2026-12-17: KINDS gains "mutation_advice", one per cycle, from the
+# mutation gate's glue (features/mutation_advice.feature). Added by hand
+# with the glue: a one-word change to the set and to the test that pins it.
+#
 # acezero/ui/build_events.py (new). Standard library only, and it imports
 # nothing from acezero (ui/ must not pull in anything else). Its public
 # names are exactly SCHEMA_VERSION, KINDS, BuildEventLog and read_events;
@@ -59,7 +63,7 @@
 #       "code_diff", "pulse", "red_rejected", "cognitive_trace",
 #       "bullets_retrieved", "bullet_learned", "bullet_retired",
 #       "record_written", "reply_delta", "scenario_start",
-#       "scenario_end", "build_step"})
+#       "scenario_end", "build_step", "mutation_advice"})
 #   class BuildEventLog:
 #       def __init__(self, project_root: Path | str, feature_stem: str, *,
 #                    run_id: str | None = None,

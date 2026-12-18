@@ -38,6 +38,7 @@ KINDS = frozenset(
         "scenario_start",
         "scenario_end",
         "build_step",
+        "mutation_advice",
     }
 )
 

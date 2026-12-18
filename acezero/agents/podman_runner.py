@@ -33,6 +33,10 @@ _BANDIT_COMMAND = (
 # the most one trace may take (about one more run of the failing tests).
 _CALLTRACE_PLUGIN = Path(__file__).resolve().parent.parent / "harness" / "ace_calltrace.py"
 _VERDICT_PLUGIN = Path(__file__).resolve().parent.parent / "harness" / "ace_verdict.py"
+# features/mutation_advice.feature (glue): the in-sandbox mutant driver,
+# and the most one mutant's test run may take.
+_MUTATE_DRIVER = Path(__file__).resolve().parent.parent / "harness" / "ace_mutate.py"
+_MUTANT_LIMIT_SECONDS = 60
 _TRACE_LIMIT_SECONDS = 120
 _REAP_SCRIPT = (
     'for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" -gt 2 ] && '
@@ -453,6 +457,47 @@ class PodmanRunner:
             return ""
         return result.stdout
 
+    def run_mutants(
+        self, files: dict[str, str], test_ids: list[str], module: str, mutants: list[str],
+    ) -> list[str] | None:
+        """Run test_ids once against each mutant source of `module`, all in
+        one `podman exec` (features/mutation_advice.feature, glue): the
+        workspace is written once, with acezero/harness/ace_mutate.py as
+        _ace_mutate.py and each mutant as _ace_mutants/<n>.txt, and the
+        driver runs pytest per mutant with the mutant imported in place of
+        the module. One outcome per mutant, in order: "survived", "killed"
+        or "error". None when the baseline (the tests against the code as
+        it stands) fails, or the session can't run. No bandit and no hash
+        check: a mutant swaps an operator or a constant in code that has
+        already passed both, and the result is advice, never a verdict.
+        Never raises."""
+        if not mutants:
+            return []
+        try:
+            self._write_workspace({
+                **files,
+                "_ace_mutate.py": _MUTATE_DRIVER.read_text(),
+                **{f"_ace_mutants/{index}.txt": source for index, source in enumerate(mutants)},
+            })
+            workdir = "/tmp" if self._writable_workdir else _REMOTE_WS
+            limit = _MUTANT_LIMIT_SECONDS * (len(mutants) + 1)
+            self._reap_strays()
+            result = _run_streaming(
+                [
+                    "podman", "exec", "--workdir", workdir,
+                    "--env", f"PYTHONPATH={_REMOTE_WS}",
+                    self._name,
+                    "timeout", "-k", "5", str(limit),
+                    "python", "-B", "-P", f"{_REMOTE_WS}/_ace_mutate.py", module,
+                    str(self._test_timeout), str(_MUTANT_LIMIT_SECONDS),
+                    *(f"{_REMOTE_WS}/{test_id}" for test_id in test_ids),
+                ],
+                timeout=limit + 15,
+            )
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        return mutant_outcomes(result.stdout, len(mutants))
+
     # ------------------------------------------------------------------
     # Private
     # ------------------------------------------------------------------
@@ -465,6 +510,21 @@ class PodmanRunner:
             if path.exists():
                 executed[name] = path.read_text()
         return canonical_hash(executed) if executed else ""
+
+
+def mutant_outcomes(stdout: str, count: int) -> list[str] | None:
+    """The outcomes ace_mutate.py printed, one per mutant in order; None
+    unless the baseline passed. A mutant with no line (the session ran out
+    of time first) is an "error"."""
+    lines = [line.split() for line in (stdout or "").splitlines() if line.startswith("ACE-MUTANT ")]
+    if ["ACE-MUTANT", "baseline", "passed"] not in lines:
+        return None
+    seen = {
+        int(parts[1]): parts[2]
+        for parts in lines
+        if len(parts) == 3 and parts[1].isdigit() and parts[2] in ("survived", "killed", "error")
+    }
+    return [seen.get(index, "error") for index in range(count)]
 
 
 def _parse_bandit(raw: str) -> dict:

@@ -345,3 +345,28 @@ def test_trace_functions_gives_empty_output_for_a_container_that_is_gone():
         assert runner.trace_functions(files, ["test_x.py::test_x"], ["x.py"]) == ""
     finally:
         runner.stop()
+
+
+# ---------------------------------------------------------------------------
+# features/mutation_advice.feature, glue: run_mutants in a real container
+# ---------------------------------------------------------------------------
+
+
+@skip_no_podman
+def test_run_mutants_runs_every_mutant_in_one_session(shared_podman_runner):
+    impl = "def double(x):\n    return x * 2\n"
+    files = {"calc.py": impl, "test_calc.py": "from calc import double\n\ndef test_double():\n    assert double(2) == 4\n"}
+
+    outcomes = shared_podman_runner.run_mutants(
+        files, ["test_calc.py"], "calc", [impl.replace("* 2", "* 3"), impl.replace("x * 2", "x + 2")],
+    )
+
+    # x + 2 is also 4 for x == 2: the test misses it
+    assert outcomes == ["killed", "survived"]
+
+
+@skip_no_podman
+def test_run_mutants_gives_none_when_the_tests_fail_without_a_mutant(shared_podman_runner):
+    files = {"calc.py": "def double(x):\n    return x\n", "test_calc.py": "from calc import double\n\ndef test_double():\n    assert double(2) == 4\n"}
+
+    assert shared_podman_runner.run_mutants(files, ["test_calc.py"], "calc", ["def double(x):\n    return 0\n"]) is None

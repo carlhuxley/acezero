@@ -446,5 +446,6 @@ def test_build_event_module_is_stdlib_only_with_exact_public_exports():
             "scenario_start",
             "scenario_end",
             "build_step",
+            "mutation_advice",
         }
     )
