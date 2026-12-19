@@ -39,6 +39,10 @@ class PodSpec:
     # 1-degree callers dependency_context shows GREEN, each of which its
     # trace must acknowledge in <callers>. [] when none were shown.
     caller_modules: list[str] = field(default_factory=list)
+    # features/refactor_scope_prompt.feature: the units this cycle's GREEN
+    # changed (refactor_scope.changed_units names), set by the pod for
+    # REFACTOR so its prompt can name them. None: scope unknown, no note.
+    refactor_scope: list[str] | None = None
     # additional EXISTING files a coordinated GREEN-phase
     # edit must also touch, beyond implementation_file -- e.g. a small change
     # that spans an enum in one module and a method using it in another.

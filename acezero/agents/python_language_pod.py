@@ -34,7 +34,7 @@ from acezero.utils.patcher import apply_multi_file_patch, apply_patch
 from acezero.utils.pytest_digest import failure_digest
 from acezero.utils.red_append import merge_red_reply
 from acezero.utils.red_guard import check_red, red_rejection
-from acezero.utils.refactor_scope import out_of_scope_changes
+from acezero.utils.refactor_scope import changed_units, out_of_scope_changes
 from acezero.utils.rule_coverage import scenario_spec_rules
 
 logger = logging.getLogger(__name__)
@@ -881,6 +881,7 @@ class PythonLanguagePod:
         self, spec: PodSpec, current_code: str, lint: str,
     ) -> tuple[str | None, PhaseResult | None]:
         """Generate and validate the proposed REFACTOR code, recording its gates."""
+        spec = self._with_refactor_scope(spec, current_code)
         try:
             if self._use_patch_mode and current_code:
                 # SEARCH/REPLACE blocks, not a whole-file regeneration
@@ -921,6 +922,21 @@ class PythonLanguagePod:
             self._record_usage(spec.cycle_number)
             return None, PhaseResult(passed=False, output="", error=str(exc))
         return refactored_code, None
+
+    def _with_refactor_scope(self, spec: PodSpec, current_code: str) -> PodSpec:
+        """`spec` with refactor_scope set to the units this cycle's GREEN
+        changed, the ones the "refactor scope" gate allows, so REFACTOR's
+        prompt can name them (features/refactor_scope_prompt.feature, glue).
+        Unchanged when the cycle start is unknown or either source doesn't
+        parse: the prompt then carries no note."""
+        cycle_start = self._cycle_start_impl.get((str(spec.implementation_file), spec.cycle_number))
+        if cycle_start is None:
+            return spec
+        try:
+            scope = sorted(changed_units(cycle_start, current_code))
+        except SyntaxError:
+            return spec
+        return dataclasses.replace(spec, refactor_scope=scope)
 
     def _record_refactor_syntax_gate(self, code: str) -> str | None:
         """Validate generated REFACTOR code and record the syntax gate."""

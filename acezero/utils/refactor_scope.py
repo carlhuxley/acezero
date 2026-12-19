@@ -11,6 +11,7 @@ units GREEN changed, add new units, or change imports.
 """
 
 import ast
+from collections.abc import Iterable
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 _IMPORT_NODES = (ast.Import, ast.ImportFrom)
@@ -63,3 +64,34 @@ def out_of_scope_changes(cycle_start: str, green: str, refactored: str) -> list[
     touched = changed_units(green, refactored)
     added = _units(refactored).keys() - _units(green).keys()
     return sorted(touched - scope - added - {"<imports>"})
+
+
+def scope_note(scope: Iterable[str]) -> str:
+    """Return the note describing which units may be refactored."""
+    scope = set(scope)
+    names = sorted(scope - {"<module>", "<imports>"})
+    has_module = "<module>" in scope
+
+    if not names and not has_module:
+        return (
+            "Scope: this cycle changed no existing def, class or module-level statement. "
+            "Leave all existing code exactly as it is: you may only add new functions "
+            "or classes, or change imports."
+        )
+
+    labels = [f"`{name}`" for name in names]
+    if has_module:
+        labels.append("module-level statements")
+    note = f"Scope: this cycle changed only {', '.join(labels)}."
+    note += (
+        "\nLeave every other def, method, class and module-level statement exactly as "
+        "it is, even where it repeats the code in scope. You may add new functions or "
+        "classes (such as a helper extracted from the code in scope) and change imports, "
+        "but don't call a new helper from code outside the scope."
+    )
+    if not has_module:
+        note += (
+            "\nDon't add, change or remove module-level statements (constants or other "
+            "code outside any def or class): they are outside the scope."
+        )
+    return note

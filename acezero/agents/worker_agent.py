@@ -20,6 +20,7 @@ from acezero.agents.language_pod import PodSpec
 from acezero.agents.prompt_sections import prompt_sections
 from acezero.utils.cognitive_trace import split_reply
 from acezero.utils.curated_rules import CURATED_TAG, curated_test_rules
+from acezero.utils.refactor_scope import scope_note
 from acezero.utils.rule_coverage import scenario_spec_rules
 
 _PLAYBOOK_SECTION = "strategies_and_hard_rules"
@@ -694,6 +695,8 @@ class WorkerAgent:
             parts.append(f"\n{spec.dependency_context}")
         if lint:  # features/lint_feedback.feature
             parts.append(f"\n{lint}")
+        if spec.refactor_scope is not None:  # features/refactor_scope_prompt.feature
+            parts.append(f"\n{scope_note(spec.refactor_scope)}")
         parts.append("Output only the refactored Python code.")
         return "\n".join(parts)
 
@@ -722,6 +725,8 @@ class WorkerAgent:
             # cognitive_trace.feature part 3: the callers block, as RED and GREEN get it
             *([f"\n{spec.dependency_context}"] if spec.dependency_context else []),
             *([f"\n{lint}"] if lint else []),  # features/lint_feedback.feature
+            # features/refactor_scope_prompt.feature
+            *([f"\n{scope_note(spec.refactor_scope)}"] if spec.refactor_scope is not None else []),
             "\nOutput ONLY SEARCH/REPLACE blocks in this EXACT format, nothing "
             "else:\n\n"
             "<<<<<<< SEARCH\n"
