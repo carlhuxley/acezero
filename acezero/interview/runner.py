@@ -34,7 +34,14 @@ logger = logging.getLogger(__name__)
 TASKS_DIR = Path(__file__).resolve().parent / "tasks"
 # Bump when a task is added, removed or changed: profiles of an older
 # version stop counting (pick_model, R4).
-INTERVIEW_VERSION = 1
+# History, so a reader knows what a version's scores mean:
+#   1  2026-12-18  the first ten tasks.
+#   2  2026-12-19  REFACTOR's prompt names its scope (#42), which moved
+#                  refactor_scope from 0/12 to 12/12 in scope across three
+#                  models; refactor-scope-2 and its changed/dedup checks (#44).
+# Raise it whenever a change to ACE's prompts, the tasks or their checks
+# can change a score, and re-interview the models you route with.
+INTERVIEW_VERSION = 2
 PLAYBOOK_ID = "interview"
 
 
