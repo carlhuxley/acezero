@@ -24,6 +24,22 @@ ROLE_SKILLS = {
     "locate": ("locate",),
 }
 
+ROLE_MUST_PASS = {
+    "red": ("passes_reference",),
+    "refactor": ("in_scope",),
+}
+
+
+def _normalize_check_score(value):
+    """Convert a check value to its bounded numeric score."""
+    if value is True:
+        return 1.0
+    if value is False:
+        return 0.0
+    if isinstance(value, (int, float)):
+        return max(0.0, min(1.0, float(value)))
+    raise ValueError("check values must be booleans or numbers")
+
 
 def task_result(task, checks, *, cost_usd, seconds):
     """Return the scored result for a task's checks."""
@@ -35,23 +51,19 @@ def task_result(task, checks, *, cost_usd, seconds):
         raise ValueError("task must have checks")
 
     missing = []
+    failed = []
     scores = []
     for check in task_checks:
         if check not in checks:
             missing.append(check)
+            failed.append(check)
             scores.append(0.0)
             continue
 
-        value = checks[check]
-        if value is True:
-            score = 1.0
-        elif value is False:
-            score = 0.0
-        elif isinstance(value, (int, float)):
-            score = max(0.0, min(1.0, float(value)))
-        else:
-            raise ValueError("check values must be booleans or numbers")
+        score = _normalize_check_score(checks[check])
         scores.append(score)
+        if score < 1.0:
+            failed.append(check)
 
     score = round(sum(scores) / len(scores), 3)
     return {
@@ -60,6 +72,7 @@ def task_result(task, checks, *, cost_usd, seconds):
         "score": score,
         "passed": all(value == 1.0 for value in scores),
         "missing": missing,
+        "failed": failed,
         "cost_usd": cost_usd,
         "seconds": seconds,
     }
@@ -80,12 +93,18 @@ def model_profile(model, version, results):
             sum(result["score"] for result in skill_results) / len(skill_results),
             3,
         )
+        failed_checks = {}
+        for result in skill_results:
+            for check in result.get("failed", []):
+                failed_checks[check] = failed_checks.get(check, 0) + 1
+
         skills[skill] = {
             "score": skill_score,
             "tasks": len(skill_results),
             "passed": sum(result["passed"] for result in skill_results),
             "cost_usd": round(sum(result["cost_usd"] for result in skill_results), 6),
             "seconds": round(sum(result["seconds"] for result in skill_results), 1),
+            "failed_checks": failed_checks,
         }
 
     score = round(sum(skill["score"] for skill in skills.values()) / len(skills), 3)
@@ -105,7 +124,7 @@ def model_profile(model, version, results):
     }
 
 
-def pick_model(profiles, role, *, min_score=0.8, require=()):
+def pick_model(profiles, role, *, min_score=0.8, require=(), must_pass=None):
     """Return the least-cost qualifying model at the newest profile version."""
     try:
         role_skills = ROLE_SKILLS[role]
@@ -118,6 +137,9 @@ def pick_model(profiles, role, *, min_score=0.8, require=()):
 
     highest_version = max(profile["version"] for profile in profiles)
     required_skills = set(role_skills) | set(require)
+    required_checks = set(
+        ROLE_MUST_PASS.get(role, ()) if must_pass is None else must_pass
+    )
     candidates = []
 
     for profile in profiles:
@@ -125,10 +147,20 @@ def pick_model(profiles, role, *, min_score=0.8, require=()):
             continue
 
         skills = profile["skills"]
-        if any(
-            skill not in skills or skills[skill]["score"] < min_score
-            for skill in required_skills
-        ):
+        meets_requirements = True
+        for skill in required_skills:
+            if skill not in skills:
+                meets_requirements = False
+                break
+
+            summary = skills[skill]
+            if summary["score"] < min_score or required_checks.intersection(
+                summary.get("failed_checks", {})
+            ):
+                meets_requirements = False
+                break
+
+        if not meets_requirements:
             continue
 
         total_cost = sum(skills[skill]["cost_usd"] for skill in required_skills)

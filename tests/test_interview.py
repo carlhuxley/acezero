@@ -45,6 +45,7 @@ def test_task_result_averages_mixed_patch_checks():
         "score": 0.5,
         "passed": False,
         "missing": [],
+        "failed": ["in_scope", "tests_pass"],
         "cost_usd": 0.01,
         "seconds": 12.0,
     }
@@ -154,6 +155,7 @@ def test_model_profile_averages_small_version_one_skill_results():
         "passed": 1,
         "cost_usd": 0.03,
         "seconds": 50.0,
+        "failed_checks": {"ok": 1},
     }
     assert profile["score"] == 0.633
     assert profile["cost_usd"] == 0.036
@@ -389,3 +391,102 @@ def test_compare_table_marks_claude_refactor_scope_runs_below_plan():
         "score           0.75        1.00\n"
         "cost            $0.09       $0.01\n"
     )
+
+
+def test_pick_model_excludes_refactor_profile_with_any_failed_in_scope_check():
+    from acezero.utils.interview import (
+        ROLE_MUST_PASS,
+        model_profile,
+        pick_model,
+        task_result,
+    )
+
+    refactor_task = {
+        "id": "s2",
+        "skill": "refactor_scope",
+        "checks": ["tests_pass", "in_scope", "changed", "dedup"],
+    }
+    passing_refactor = {"tests_pass": True, "in_scope": True, "changed": True, "dedup": True}
+
+    drifty = model_profile(
+        "drifty",
+        1,
+        [
+            task_result(
+                refactor_task,
+                passing_refactor,
+                cost_usd=0.001,
+                seconds=1.0,
+            ),
+            task_result(
+                refactor_task,
+                passing_refactor,
+                cost_usd=0.001,
+                seconds=1.0,
+            ),
+            task_result(
+                refactor_task,
+                {"tests_pass": True, "in_scope": False, "changed": True, "dedup": True},
+                cost_usd=0.001,
+                seconds=1.0,
+            ),
+            task_result(
+                {"id": "p", "skill": "green_patch", "checks": ["tests_pass"]},
+                {"tests_pass": True},
+                cost_usd=0.001,
+                seconds=1.0,
+            ),
+            task_result(
+                {"id": "l", "skill": "long_reply", "checks": ["tests_pass"]},
+                {"tests_pass": True},
+                cost_usd=0.001,
+                seconds=1.0,
+            ),
+        ],
+    )
+    steady = model_profile(
+        "steady",
+        1,
+        [
+            task_result(
+                refactor_task,
+                passing_refactor,
+                cost_usd=0.01,
+                seconds=1.0,
+            ),
+            task_result(
+                {"id": "p", "skill": "green_patch", "checks": ["tests_pass"]},
+                {"tests_pass": True},
+                cost_usd=0.01,
+                seconds=1.0,
+            ),
+            task_result(
+                {"id": "l", "skill": "long_reply", "checks": ["tests_pass"]},
+                {"tests_pass": True},
+                cost_usd=0.01,
+                seconds=1.0,
+            ),
+        ],
+    )
+
+    assert drifty["skills"]["refactor_scope"]["score"] == 0.917
+    assert drifty["skills"]["refactor_scope"]["failed_checks"] == {"in_scope": 1}
+    assert pick_model([drifty, steady], "refactor") == "steady"
+    assert pick_model([drifty, steady], "refactor", must_pass=()) == "drifty"
+    assert ROLE_MUST_PASS == {"red": ("passes_reference",), "refactor": ("in_scope",)}
+
+
+def test_pick_model_accepts_legacy_refactor_profile_without_failed_checks():
+    from acezero.utils.interview import pick_model
+
+    old = {
+        "model": "old",
+        "version": 1,
+        "skills": {
+            "refactor_scope": {"score": 1.0, "cost_usd": 0.001},
+            "green_patch": {"score": 1.0, "cost_usd": 0.001},
+            "long_reply": {"score": 1.0, "cost_usd": 0.001},
+        },
+    }
+
+    assert pick_model([old], "refactor") == "old"

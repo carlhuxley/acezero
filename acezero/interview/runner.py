@@ -477,6 +477,32 @@ def _with_planned(record: dict) -> dict:
     return {**profile, "planned": _planned(skills)}
 
 
+def _with_failed_checks(record: dict, profile: dict) -> dict:
+    """The profile, with each skill's "failed_checks" worked out from the
+    record's results for a profile saved before profiles stored it
+    (features/model_interview.feature R9): each result's checks, against
+    its task's check list, a check absent from the result counting as
+    failed. A result whose task no longer exists is passed over."""
+    skills = profile.get("skills", {})
+    if all("failed_checks" in summary for summary in skills.values()):
+        return profile
+    task_checks = {task.id: task.data["checks"] for task in load_tasks()}
+    counts: dict[str, dict[str, int]] = {skill: {} for skill in skills}
+    for result in record.get("results", []):
+        names = task_checks.get(result["id"])
+        if names is None or result["skill"] not in counts:
+            continue
+        values = result.get("checks", {})
+        for name in names:
+            value = values.get(name)
+            if value is not True and value != 1:
+                counts[result["skill"]][name] = counts[result["skill"]].get(name, 0) + 1
+    return {**profile, "skills": {
+        skill: summary if "failed_checks" in summary else {**summary, "failed_checks": counts[skill]}
+        for skill, summary in skills.items()
+    }}
+
+
 def saved_profiles() -> list[dict]:
     """The profiles saved under ACE_HOME, sorted by model. Only the
     profiles directory's own files: subfolders (a baseline kept for
@@ -485,4 +511,4 @@ def saved_profiles() -> list[dict]:
     if not directory.is_dir():
         return []
     records = [json.loads(path.read_text()) for path in sorted(directory.glob("*.json"))]
-    return [_with_planned(record) for record in records]
+    return [_with_failed_checks(record, _with_planned(record)) for record in records]
