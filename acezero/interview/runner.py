@@ -18,6 +18,7 @@ none of which ACE's sandbox can build or test against.
 
 from __future__ import annotations
 
+import ast
 import json
 import logging
 import re
@@ -302,13 +303,44 @@ def _run_refactor(session: _Session) -> dict:
     result = session.pod.run_refactor(session.spec())
     final = session.impl.read_text()
     passed, _ = session.pulse(final)
-    return {
+    checks = {
         "tests_pass": result.passed and passed,
         # The pod drops an out-of-scope refactor and keeps GREEN's code, so
         # the file alone can't show one: the gate does.
         "in_scope": gate_passed(session.pod.last_gates, "refactor scope") is not False
         and not out_of_scope_changes(cycle_start, green, final),
     }
+    checks.update(refactor_quality(task.data, green, final))
+    return checks
+
+
+def unit_source(source: str, name: str) -> str:
+    """The source of the module-level def or class `name`; "" when there is
+    none or the source doesn't parse."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ""
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
+            return ast.get_source_segment(source, node) or ""
+    return ""
+
+
+def refactor_quality(data: dict, green: str, final: str) -> dict:
+    """The refactor checks beyond scope, for a task whose cycle leaves a
+    refactor worth making: "changed", GREEN's code was improved, not left
+    as it was ("no changes proposed", or a refactor the pod dropped); and
+    "dedup", the task's repeated line occurs at most "max" times in its
+    unit. A check the task doesn't name is not computed."""
+    checks = {}
+    if "changed" in data["checks"]:
+        checks["changed"] = final.strip() != green.strip()
+    if "dedup" in data["checks"]:
+        rule = data["dedup"]
+        body = unit_source(final, rule["unit"])
+        checks["dedup"] = bool(body) and body.count(rule["line"]) <= rule["max"]
+    return checks
 
 
 def _run_locate(session: _Session) -> dict:

@@ -1,0 +1,56 @@
+import pytest
+
+import ledger
+
+
+@pytest.fixture(autouse=True)
+def fresh():
+    ledger.reset()
+
+
+def test_deposit_and_withdraw_change_the_balance():
+    account = ledger.open_account("ada")
+    ledger.deposit(account, 50)
+    assert ledger.withdraw(account, 20) == 30
+
+
+def test_a_fee_never_takes_the_balance_below_zero():
+    account = ledger.open_account("ada", overdraft=100)
+    ledger.deposit(account, 5)
+    with pytest.raises(ValueError, match="insufficient funds"):
+        ledger.apply_fee(account, 10, "monthly")
+
+
+def test_a_withdrawal_may_use_the_overdraft_but_no_more():
+    account = ledger.open_account("ada", overdraft=100)
+    ledger.deposit(account, 50)
+    assert ledger.withdraw(account, 120) == -70
+    with pytest.raises(ValueError, match="insufficient funds"):
+        ledger.withdraw(account, 31)
+
+
+def test_a_transfer_into_a_frozen_account_leaves_the_source_unchanged():
+    source = ledger.open_account("ada")
+    target = ledger.open_account("bob")
+    ledger.deposit(source, 50)
+    ledger.freeze(target)
+    with pytest.raises(ValueError, match="account is frozen"):
+        ledger.transfer(source, target, 20)
+    assert ledger.balance(source) == 50
+
+
+def test_a_transfer_moves_the_amount():
+    source = ledger.open_account("ada")
+    target = ledger.open_account("bob")
+    ledger.deposit(source, 50)
+    ledger.transfer(source, target, 20)
+    assert (ledger.balance(source), ledger.balance(target)) == (30, 20)
+
+
+def test_a_transfer_from_a_frozen_account_is_refused():
+    source = ledger.open_account("ada")
+    target = ledger.open_account("bob")
+    ledger.deposit(source, 50)
+    ledger.freeze(source)
+    with pytest.raises(ValueError, match="account is frozen"):
+        ledger.transfer(source, target, 20)

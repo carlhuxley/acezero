@@ -1,0 +1,22 @@
+{
+  "id": "refactor-scope-2",
+  "skill": "refactor_scope",
+  "phase": "refactor",
+  "patch_mode": true,
+  "checks": [
+    "tests_pass",
+    "in_scope",
+    "changed",
+    "dedup"
+  ],
+  "estimate_usd": 0.02,
+  "implementation": "src/ledger.py",
+  "test": "tests/test_ledger.py",
+  "cycle_start": "extra/cycle_start_ledger.py.txt",
+  "dedup": {
+    "unit": "transfer",
+    "line": "raise ValueError(\"account is frozen\")",
+    "max": 1
+  },
+  "from": "ace interview, 2026-12-19: with REFACTOR told its scope, every model passed refactor-scope-1, Claude by changing nothing. Here GREEN's transfer repeats the frozen check twice, so there is a refactor worth making in scope, while deposit and withdraw hold the same check outside it."
+}

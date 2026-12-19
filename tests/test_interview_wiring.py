@@ -207,3 +207,29 @@ def test_an_older_saved_profile_gets_its_planned_runs_from_repeat_and_skipped(tm
     assert old["planned"] == {"locate": 3, "red_exact": 3, "refactor_scope": 3}
     assert "planned" not in older
     assert "0.50 (2/3)" in compare_table([old])
+
+
+def test_unit_source_finds_a_def_and_tolerates_bad_source():
+    source = "X = 1\n\n\ndef f():\n    return X\n"
+    assert runner.unit_source(source, "f") == "def f():\n    return X"
+    assert runner.unit_source(source, "g") == ""
+    assert runner.unit_source("def f(:\n", "f") == ""
+
+
+def test_refactor_quality_scores_only_the_checks_a_task_names():
+    data = {"checks": ["tests_pass", "in_scope", "changed", "dedup"],
+            "dedup": {"unit": "f", "line": "raise E", "max": 1}}
+    green = "def f(a, b):\n    if a:\n        raise E\n    if b:\n        raise E\n"
+    better = "def f(a, b):\n    if a or b:\n        raise E\n"
+
+    assert runner.refactor_quality(data, green, green) == {"changed": False, "dedup": False}
+    assert runner.refactor_quality(data, green, better) == {"changed": True, "dedup": True}
+    assert runner.refactor_quality({"checks": ["tests_pass", "in_scope"]}, green, better) == {}
+
+
+def test_refactor_scope_2_starts_with_the_repeated_line_in_scope():
+    task = runner.load_tasks(only=["refactor-scope-2"])[0]
+    green = task.files("start")["src/ledger.py"]
+    rule = task.data["dedup"]
+    assert runner.unit_source(green, rule["unit"]).count(rule["line"]) == 2
+    assert runner.refactor_quality(task.data, green, green)["dedup"] is False
