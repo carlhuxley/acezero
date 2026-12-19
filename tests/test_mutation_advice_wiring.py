@@ -93,7 +93,8 @@ def test_a_mutant_the_tests_miss_is_a_survivor_and_is_reported(tmp_path):
     assert advice["gate"] == {
         "gate": "mutation", "passed": False, "detail": "price.py:2: `<=` -> `>` survived",
     }
-    assert pod.mutation_findings == [{"path": "price.py", "line": 2, "description": "`<=` -> `>`"}]
+    assert pod.mutation_findings == [{"path": "price.py", "line": 2, "description": "`<=` -> `>`",
+                                      "text": "    if qty <= 0:"}]
 
 
 def test_the_limit_caps_the_mutants_run(tmp_path):

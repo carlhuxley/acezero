@@ -1017,11 +1017,7 @@ def _build_feature(
         # features/mutation_advice.feature (glue): the build's survivors.
         mutation_findings = getattr(handle.runner._pod, "mutation_findings", None)
         if config.mutation_advice and mutation_findings is not None:
-            print(f"  Mutation advice: {len(mutation_findings)} line(s) no test checks")
-            for f in mutation_findings:
-                print(f"    {f['path']}:{f['line']}: {f['description']} survived")
-            _build_step(events, "finish", "mutation", not mutation_findings,
-                        f"{len(mutation_findings)} survivor(s)", findings=list(mutation_findings))
+            _report_mutations(handle.runner._pod, mutation_findings, events)
         if result.success:
             after_lint = {key: _read_or_none(path) for key, path in snapshot_files.items()}
             lint = _recheck_lint_fixes(
@@ -1430,6 +1426,40 @@ def cmd_report(args: argparse.Namespace) -> int:
         formatted_reports = [build_cost.format_report(report) for report in reports]
         print("\n\n".join(formatted_reports))
     return 0
+
+
+def _report_mutations(pod, mutation_findings: list[dict], events) -> None:
+    """The build's mutation advice (features/mutation_advice.feature), and
+    the recheck of its survivors against the final tests
+    (features/mutation_recheck.feature). Both are kept in the "mutation"
+    finish step, with their times, while the per-cycle runs are on trial
+    ("shadow" mode); the list printed is the recheck's."""
+    cycle_seconds = round(getattr(pod, "mutation_seconds", 0.0), 1)
+    recheck = None
+    recheck_fn = getattr(pod, "recheck_mutations", None)
+    if mutation_findings and recheck_fn is not None:
+        try:
+            recheck = recheck_fn()
+        except Exception as exc:  # noqa: BLE001 -- advice only, never fails a build
+            logger.warning("mutation recheck failed: %s", exc)
+    if recheck is None:
+        print(f"  Mutation advice: {len(mutation_findings)} line(s) no test checks")
+        for f in mutation_findings:
+            print(f"    {f['path']}:{f['line']}: {f['description']} survived")
+        _build_step(events, "finish", "mutation", not mutation_findings,
+                    f"{len(mutation_findings)} survivor(s)", findings=list(mutation_findings),
+                    cycle_seconds=cycle_seconds)
+        return
+    alive = recheck["findings"]
+    print(f"  Mutation advice: {len(mutation_findings)} survivor(s) during the build; "
+          f"{len(alive)} still unchecked by the final tests")
+    for f in alive:
+        print(f"    {f['path']}:{f['line']}: {f['description']} survived")
+    _build_step(events, "finish", "mutation", not alive,
+                f"{len(alive)} of {len(mutation_findings)} survivor(s) still alive",
+                findings=list(alive), cycle_findings=list(mutation_findings),
+                killed=recheck["killed"], gone=recheck["gone"], errors=recheck["errors"],
+                cycle_seconds=cycle_seconds, recheck_seconds=recheck["seconds"])
 
 
 def cmd_interview(args: argparse.Namespace) -> int:
