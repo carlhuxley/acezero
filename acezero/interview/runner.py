@@ -391,8 +391,12 @@ def interview(
                      + (f"  missing {', '.join(result['missing'])}" if result["missing"] else ""))
     if not results:
         raise ValueError("no interview task ran: the cap is below every task's estimate")
+    profile = model_profile(model, INTERVIEW_VERSION, results)
+    # Runs planned per skill, so compare_table can show a score the cap cut
+    # short as "0.50 (2/3)" (features/model_interview.feature R8).
+    profile["planned"] = _planned([task.data["skill"] for task, _ in runs])
     return {
-        "profile": model_profile(model, INTERVIEW_VERSION, results),
+        "profile": profile,
         "results": results,
         "skipped": skipped,
         "repeat": repeat,
@@ -417,10 +421,36 @@ def save(record: dict) -> Path:
     return path
 
 
+def _planned(skills: list[str]) -> dict[str, int]:
+    """Skill -> how many of the planned runs were of it."""
+    counts: dict[str, int] = {}
+    for skill in skills:
+        counts[skill] = counts.get(skill, 0) + 1
+    return counts
+
+
+def _with_planned(record: dict) -> dict:
+    """The record's profile, with "planned" worked out for a record saved
+    before profiles stored it: each task that ran or was skipped, `repeat`
+    times. A record with no repeat count (saved before --repeat) ran each
+    task once, so nothing is marked."""
+    profile = record["profile"]
+    if "planned" in profile or "repeat" not in record:
+        return profile
+    skill_of = {result["id"]: result["skill"] for result in record["results"]}
+    if any(task_id not in skill_of for task_id in record.get("skipped", [])):
+        skill_of.update({task.id: task.data["skill"] for task in load_tasks()})
+    task_ids = set(skill_of) & ({r["id"] for r in record["results"]} | set(record.get("skipped", [])))
+    skills = [skill_of[task_id] for task_id in sorted(task_ids)] * record["repeat"]
+    return {**profile, "planned": _planned(skills)}
+
+
 def saved_profiles() -> list[dict]:
-    """The profiles saved under ACE_HOME, sorted by model."""
+    """The profiles saved under ACE_HOME, sorted by model. Only the
+    profiles directory's own files: subfolders (a baseline kept for
+    comparison) are not read."""
     directory = profiles_dir()
     if not directory.is_dir():
         return []
     records = [json.loads(path.read_text()) for path in sorted(directory.glob("*.json"))]
-    return [record["profile"] for record in records]
+    return [_with_planned(record) for record in records]

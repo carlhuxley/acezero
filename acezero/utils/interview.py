@@ -158,7 +158,33 @@ def compare_table(profiles):
         len("cost"),
         *(len(skill) for skill in skills),
     )
-    model_widths = [max(len(profile["model"]), 6) for profile in profiles]
+    def format_skill_cell(profile, skill):
+        if skill not in profile["skills"]:
+            return "-"
+        summary = profile["skills"][skill]
+        cell = f"{summary['score']:.2f}"
+        planned = profile.get("planned", {}).get(skill)
+        if planned is not None and summary["tasks"] < planned:
+            cell += f" ({summary['tasks']}/{planned})"
+        return cell
+
+    skill_cells = {
+        skill: [format_skill_cell(profile, skill) for profile in profiles]
+        for skill in skills
+    }
+
+    score_cells = [f"{profile['score']:.2f}" for profile in profiles]
+    cost_cells = [f"${profile['cost_usd']:.2f}" for profile in profiles]
+    model_widths = [
+        max(
+            len(profile["model"]),
+            6,
+            *(len(cells[index]) for cells in skill_cells.values()),
+            len(score_cells[index]),
+            len(cost_cells[index]),
+        )
+        for index, profile in enumerate(profiles)
+    ]
 
     def format_row(label, cells):
         padded_cells = [
@@ -176,18 +202,10 @@ def compare_table(profiles):
     ]
 
     for skill in skills:
-        cells = [
-            f"{profile['skills'][skill]['score']:.2f}"
-            if skill in profile["skills"]
-            else "-"
-            for profile in profiles
-        ]
-        lines.append(format_row(skill, cells))
+        lines.append(format_row(skill, skill_cells[skill]))
 
-    lines.append(
-        format_row("score", [f"{profile['score']:.2f}" for profile in profiles])
-    )
+    lines.append(format_row("score", score_cells))
 
-    lines.append(format_row("cost", [f"${profile['cost_usd']:.2f}" for profile in profiles]))
+    lines.append(format_row("cost", cost_cells))
 
     return "\n".join(lines) + "\n"

@@ -13,7 +13,7 @@ import pytest
 
 from acezero.cli.main import main
 from acezero.interview import runner
-from acezero.utils.interview import SKILLS
+from acezero.utils.interview import SKILLS, compare_table, model_profile
 
 
 def test_every_fixture_is_a_known_skill_with_its_files():
@@ -172,3 +172,38 @@ def test_each_task_runs_repeat_times_and_the_profile_averages_the_runs(monkeypat
     assert record["repeat"] == 3
     with pytest.raises(ValueError, match="repeat"):
         runner.interview("m", repeat=0, progress=lambda _: None)
+
+
+def test_a_new_interview_records_the_runs_it_planned_per_skill(monkeypatch):
+    def run_task(task, model, workdir):
+        return {"id": task.id, "skill": task.data["skill"], "score": 1.0, "passed": True,
+                "missing": [], "cost_usd": 0.01, "seconds": 1.0, "checks": {}}
+
+    monkeypatch.setattr(runner, "run_task", run_task)
+
+    record = runner.interview("m", only=["locate-1", "green-new-1"], repeat=2, progress=lambda _: None)
+
+    assert record["profile"]["planned"] == {"locate": 2, "green_new": 2}
+
+
+def test_an_older_saved_profile_gets_its_planned_runs_from_repeat_and_skipped(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "profiles_dir", lambda: tmp_path)
+    (tmp_path / "baseline").mkdir()
+    (tmp_path / "baseline" / "ignored.json").write_text("not json")
+
+    def result(task_id, skill):
+        return {"id": task_id, "skill": skill, "score": 0.5, "passed": False,
+                "missing": [], "cost_usd": 0.01, "seconds": 1.0, "checks": {}}
+
+    results = [result("refactor-scope-1", "refactor_scope")] * 2 + [result("locate-1", "locate")] * 3
+    profile = model_profile("old", runner.INTERVIEW_VERSION, results)
+    (tmp_path / "old.json").write_text(json.dumps(
+        {"profile": profile, "results": results, "skipped": ["refactor-scope-1", "red-exact-1"], "repeat": 3}))
+    (tmp_path / "older.json").write_text(json.dumps(
+        {"profile": {**profile, "model": "older"}, "results": results, "skipped": []}))
+
+    old, older = runner.saved_profiles()
+
+    assert old["planned"] == {"locate": 3, "red_exact": 3, "refactor_scope": 3}
+    assert "planned" not in older
+    assert "0.50 (2/3)" in compare_table([old])
