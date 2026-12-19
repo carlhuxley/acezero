@@ -29,7 +29,7 @@ from acezero.utils.ast_shape import ProtectedShape, diff_protected_shapes, extra
 from acezero.utils.call_trace import failed_test_ids, functions_run
 from acezero.utils.cognitive_trace import check_reply, split_reply
 from acezero.utils.missing_imports import add_missing_imports, add_spec_imports, spec_imports
-from acezero.utils.mutants import changed_lines, line_mutants, mutation_report
+from acezero.utils.mutants import changed_lines, line_mutants, mutation_report, recheck_plan
 from acezero.utils.patcher import apply_multi_file_patch, apply_patch
 from acezero.utils.pytest_digest import failure_digest
 from acezero.utils.red_append import merge_red_reply
@@ -119,6 +119,11 @@ class PythonLanguagePod:
         self._mutation_advice = mutation_advice
         self._mutation_limit = mutation_limit
         self.mutation_findings: list[dict[str, object]] = []
+        # features/mutation_recheck.feature: the last cycle's spec per
+        # implementation file, so the end-of-build recheck can run its tests.
+        self._mutation_specs: dict[str, PodSpec] = {}
+        # Seconds all the per-cycle mutant runs took, beside the recheck's.
+        self.mutation_seconds = 0.0
         # Package layout (.ace/config.yaml `sandbox_layout: package`): stage
         # every file under its project-relative path instead of a flat
         # basename namespace, so a package-structured project (src.* imports,
@@ -1014,6 +1019,7 @@ class PythonLanguagePod:
         started = time.monotonic()
         outcomes = self._mutant_outcomes(spec, files, impl_key, final, mutants)
         seconds = round(time.monotonic() - started, 3)
+        self.mutation_seconds += seconds
         if outcomes is None:
             logger.warning("PythonLanguagePod: mutation advice skipped: the tests fail without a mutant")
             return {
@@ -1028,7 +1034,14 @@ class PythonLanguagePod:
         ]
         errors = outcomes.count("error")
         report = mutation_report(impl_key, survivors)
-        self.mutation_findings.extend({"path": impl_key, **survivor} for survivor in survivors)
+        # "text": the survivor's line as this cycle left it, so the recheck
+        # can find it again after later cycles move it.
+        final_lines = final.splitlines()
+        self.mutation_findings.extend(
+            {"path": impl_key, **survivor, "text": final_lines[survivor["line"] - 1]}
+            for survivor in survivors
+        )
+        self._mutation_specs[impl_key] = spec
         return {
             "mutants": len(mutants),
             "killed": outcomes.count("killed"),
@@ -1037,6 +1050,50 @@ class PythonLanguagePod:
             "seconds": seconds,
             "gate": {"gate": "mutation", "passed": not survivors, "detail": report},
         }
+
+    def recheck_mutations(self) -> dict | None:
+        """features/mutation_recheck.feature (glue): each finding's mutant
+        made again in its file's final code and run against that file's
+        final tests, in one session per file. Returns {"findings": the
+        survivors still alive, with their line in the final code,
+        "killed", "gone" (the line was rewritten), "errors", "seconds"};
+        None when there are no findings. Advice only, like the per-cycle
+        runs."""
+        if not self.mutation_findings:
+            return None
+        started = time.monotonic()
+        alive: list[dict] = []
+        killed = gone = errors = 0
+        by_path: dict[str, list[dict]] = {}
+        for finding in self.mutation_findings:
+            by_path.setdefault(str(finding["path"]), []).append(finding)
+        for impl_key, findings in by_path.items():
+            spec = self._mutation_specs.get(impl_key)
+            if spec is None or not spec.implementation_file.exists():
+                errors += len(findings)
+                continue
+            final = spec.implementation_file.read_text()
+            plan = recheck_plan(final, findings)
+            runnable = [entry for entry in plan if entry["source"] is not None]
+            gone += len(plan) - len(runnable)
+            files = self._sibling_files(spec)
+            if spec.test_file.exists():
+                files[self._key(spec.test_file)] = spec.test_file.read_text()
+            outcomes = self._mutant_outcomes(spec, files, impl_key, final, runnable)
+            if outcomes is None:
+                logger.warning("PythonLanguagePod: mutation recheck skipped: the final tests fail")
+                errors += len(runnable)
+                continue
+            for entry, outcome in zip(runnable, outcomes, strict=True):
+                if outcome == "survived":
+                    alive.append({"path": impl_key, "line": entry["line"],
+                                  "description": entry["description"], "text": entry["text"]})
+                elif outcome == "killed":
+                    killed += 1
+                else:
+                    errors += 1
+        return {"findings": alive, "killed": killed, "gone": gone, "errors": errors,
+                "seconds": round(time.monotonic() - started, 3)}
 
     def _mutant_outcomes(
         self, spec: PodSpec, files: dict[str, str], impl_key: str, final: str, mutants: list[dict],

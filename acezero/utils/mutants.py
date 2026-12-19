@@ -254,3 +254,61 @@ def changed_lines(before: str, after: str) -> frozenset[int]:
         if tag in {"replace", "insert"}:
             changed.update(range(after_start + 1, after_end + 1))
     return frozenset(changed)
+
+
+def recheck_plan(source: str, survivors) -> list[dict]:
+    """Return mutation plans for surviving changes in the source."""
+    source_lines = source.splitlines()
+    plan = []
+    used_mutants = set()
+
+    def unmatched_plan(survivor):
+        return {
+            "line": None,
+            "source": None,
+            "description": survivor["description"],
+            "text": survivor["text"],
+        }
+
+    for survivor in survivors:
+        text = survivor["text"]
+        previous_line = survivor["line"]
+        matching_lines = [
+            line_number
+            for line_number, source_line in enumerate(source_lines, start=1)
+            if source_line.strip() == text.strip()
+        ]
+        if not matching_lines:
+            plan.append(unmatched_plan(survivor))
+            continue
+        # On equal distance, prefer the earlier matching line.
+        matched_line = min(
+            matching_lines,
+            key=lambda line_number: (abs(line_number - previous_line), line_number),
+        )
+        matching_mutants = [
+            mutant
+            for mutant in line_mutants(
+                source, [matched_line], limit=1000
+            )
+            if mutant["description"] == survivor["description"]
+        ]
+        matching_mutant = None
+        for mutant in matching_mutants:
+            mutant_key = (matched_line, mutant["source"])
+            if mutant_key not in used_mutants:
+                matching_mutant = mutant
+                break
+        if matching_mutant is None:
+            plan.append(unmatched_plan(survivor))
+            continue
+        used_mutants.add((matched_line, matching_mutant["source"]))
+        plan.append(
+            {
+                "line": matched_line,
+                "source": matching_mutant["source"],
+                "description": survivor["description"],
+                "text": text,
+            }
+        )
+    return plan
