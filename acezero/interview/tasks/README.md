@@ -51,3 +51,10 @@ billed per call: a claude-cli interview reported $1.10 for 25 runs, so
 give it a higher `--cap` (3.0 covers three runs of every task). Keep each task to one
 scenario and each module under 300 lines (long_reply's module is longer:
 its length is the test): a whole interview must cost under $1.
+
+Scores are only comparable within one interview version
+(`INTERVIEW_VERSION` in acezero/interview/runner.py): pick_model ignores
+profiles from an older version. Raise it whenever a change to ACE's
+prompts, a task or a check can change a score, and re-interview the
+models you route with. Version 2 (2026-12-19) followed the REFACTOR scope
+note, which turned refactor_scope from 0 of 12 runs in scope to 12 of 12.
