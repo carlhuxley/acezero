@@ -167,7 +167,7 @@ def test_each_task_runs_repeat_times_and_the_profile_averages_the_runs(monkeypat
 
     assert [r["id"] for r in record["results"]] == ["locate-1"] * 3
     assert record["profile"]["skills"]["locate"] == {
-        "score": 0.5, "tasks": 3, "passed": 1, "cost_usd": 0.03, "seconds": 3.0,
+        "score": 0.5, "tasks": 3, "passed": 1, "cost_usd": 0.03, "seconds": 3.0, "failed_checks": {},
     }
     assert record["repeat"] == 3
     with pytest.raises(ValueError, match="repeat"):
@@ -233,3 +233,27 @@ def test_refactor_scope_2_starts_with_the_repeated_line_in_scope():
     rule = task.data["dedup"]
     assert runner.unit_source(green, rule["unit"]).count(rule["line"]) == 2
     assert runner.refactor_quality(task.data, green, green)["dedup"] is False
+
+
+def test_an_older_saved_profile_gets_failed_checks_from_its_results(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "profiles_dir", lambda: tmp_path)
+
+    def result(task_id, skill, checks):
+        return {"id": task_id, "skill": skill, "score": 1.0, "passed": True,
+                "missing": [], "cost_usd": 0.01, "seconds": 1.0, "checks": checks}
+
+    results = [
+        result("refactor-scope-2", "refactor_scope",
+               {"tests_pass": True, "in_scope": False, "changed": True, "dedup": True}),
+        result("refactor-scope-2", "refactor_scope",
+               {"tests_pass": True, "in_scope": True, "changed": True}),
+        result("refactor-scope-1", "refactor_scope", {"tests_pass": True, "in_scope": True}),
+        result("gone-task", "refactor_scope", {"x": False}),
+    ]
+    skills = {"refactor_scope": {"score": 0.9, "tasks": 4, "passed": 2, "cost_usd": 0.04, "seconds": 4.0}}
+    profile = {"model": "old", "version": runner.INTERVIEW_VERSION, "skills": skills}
+    (tmp_path / "old.json").write_text(json.dumps({"profile": profile, "results": results, "skipped": []}))
+
+    (loaded,) = runner.saved_profiles()
+
+    assert loaded["skills"]["refactor_scope"]["failed_checks"] == {"in_scope": 1, "dedup": 1}

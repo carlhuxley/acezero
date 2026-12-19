@@ -3,6 +3,13 @@
 #           --impl acezero/utils/interview.py
 # Rebuild with --test tests/test_interview.py --skip-passed.
 #
+# Amended 2026-12-19 (second): R9, checks a role must pass in every run;
+# task_result's "failed" (R2) and each skill's "failed_checks" (R3) carry
+# what it needs. Found by the version 2 interviews: ministral-8b
+# qualified for REFACTOR (refactor_scope 0.88, green_patch 0.83) though
+# 2 of its 3 green-patch-1 runs changed code outside the unit to fix:
+# its mean scores hid both scope failures.
+#
 # Amended 2026-12-19: R8 (a score from fewer runs than planned shows its
 # count) and R6's column width, so the table no longer shows a score from
 # two runs the same as one from three. Rebuild with --test
@@ -58,12 +65,13 @@
 #   [R2] task_result(task, checks, *, cost_usd, seconds) -> dict. task is
 #        {"id": str, "skill": str, "checks": [check names]}; checks maps
 #        check names to True, False or a number from 0 to 1. Returns
-#        {"id", "skill", "score", "passed", "missing", "cost_usd",
-#        "seconds"}: score is the mean of the task's checks, True as 1,
+#        {"id", "skill", "score", "passed", "missing", "failed",
+#        "cost_usd", "seconds"}: score is the mean of the task's checks, True as 1,
 #        False as 0, a number as itself clamped to 0..1, a check missing
 #        from checks as 0, rounded to 3 places; passed is True only when
 #        every check scored 1; missing lists the task's checks absent from
-#        checks, in the task's order. Checks not named by the task are
+#        checks, in the task's order; failed lists the task's checks that
+#        scored under 1 (missing ones included), in the task's order. Checks not named by the task are
 #        ignored. A skill not in SKILLS, or a task with no checks, raises
 #        ValueError.
 #   [R3] model_profile(model, version, results) -> dict, results being
@@ -71,7 +79,9 @@
 #        "score", "cost_usd", "seconds", "strengths", "weaknesses"}:
 #        skills maps each skill with at least one result to {"score": mean
 #        of its results' scores, "tasks": count, "passed": count passed,
-#        "cost_usd": sum, "seconds": sum}; score is the mean of the skill
+#        "cost_usd": sum, "seconds": sum, "failed_checks": {check: how many
+#        of its results list it in failed}, only checks failed at least
+#        once, {} when none}; score is the mean of the skill
 #        scores; cost_usd and seconds are totals. Scores are rounded to 3
 #        places, costs to 6, seconds to 1, each with round(). A cost is
 #        always a number (int or float): there is no unpriced cost, and no
@@ -106,11 +116,22 @@
 #        planned count, or with as many runs as planned, shows the score
 #        alone. A profile without "planned" shows scores alone. Models are in the order given. Trailing spaces are
 #        stripped from each line; every line ends in "\n".
+#   [R9] ROLE_MUST_PASS == {"red": ("passes_reference",), "refactor":
+#        ("in_scope",)}: checks a role can't afford to fail even once. A
+#        RED test that fails on correct code, or a refactor the scope gate
+#        throws away, wastes the call however well the model did
+#        otherwise, and a task's mean score hides it (a scope failure costs
+#        a quarter of refactor-scope-2's score). pick_model gains
+#        must_pass=None: None means ROLE_MUST_PASS.get(role, ()), and () turns
+#        the rule off. A model doesn't qualify when any skill in
+#        ROLE_SKILLS[role] or require has one of the must_pass checks in its
+#        failed_checks. A skill without "failed_checks" (a profile saved
+#        before it existed) counts as {}.
 #   [R7] It is pure and deterministic, reads and writes no file, and
 #        imports nothing (no module at all).
 #
 # How the steps map onto the code:
-#   from acezero.utils.interview import (SKILLS, ROLE_SKILLS, task_result,
+#   from acezero.utils.interview import (SKILLS, ROLE_SKILLS, ROLE_MUST_PASS, task_result,
 #       model_profile, pick_model, within_budget, compare_table)
 #   "TASK" is {"id": "patch-1", "skill": "green_patch",
 #   "checks": ["applied", "in_scope", "tests_pass"]}, a module-level
@@ -175,7 +196,7 @@ Feature: Model interview scoring and profiles
   @rule-R2
   Scenario: A task scores the mean of its checks
     When result = task_result(TASK, {"applied": True, "in_scope": False, "tests_pass": 0.5}, cost_usd=0.01, seconds=12.0)
-    Then result == {"id": "patch-1", "skill": "green_patch", "score": 0.5, "passed": False, "missing": [], "cost_usd": 0.01, "seconds": 12.0}
+    Then result == {"id": "patch-1", "skill": "green_patch", "score": 0.5, "passed": False, "missing": [], "failed": ["in_scope", "tests_pass"], "cost_usd": 0.01, "seconds": 12.0}
 
   @rule-R2
   Scenario: A missing check scores 0 and is listed, and checks the task does not name are ignored
@@ -202,7 +223,7 @@ Feature: Model interview scoring and profiles
       | p2 | green_patch    | 0.5   | 0.020 | 30      |
       | r1 | refactor_scope | 0.25  | 0.005 | 10      |
       | l1 | locate         | 0.9   | 0.001 | 5       |
-    Then profile["skills"]["green_patch"] == {"score": 0.75, "tasks": 2, "passed": 1, "cost_usd": 0.03, "seconds": 50.0}
+    Then profile["skills"]["green_patch"] == {"score": 0.75, "tasks": 2, "passed": 1, "cost_usd": 0.03, "seconds": 50.0, "failed_checks": {"ok": 1}}
     And profile["score"] == 0.633
     And profile["cost_usd"] == 0.036
     And profile["seconds"] == 65.0
@@ -255,6 +276,21 @@ Feature: Model interview scoring and profiles
       | id | skill  | score | cost | seconds |
       | a  | locate | 1     | 0.01 | 1       |
     Then pick_model([old, beta, alpha], "locate") == "alpha"
+
+  @rule-R2 @rule-R3 @rule-R9
+  Scenario: A model that ever failed a must-pass check doesn't qualify for the role
+    Given drifty = model_profile("drifty", 1, [task_result({"id": "s2", "skill": "refactor_scope", "checks": ["tests_pass", "in_scope", "changed", "dedup"]}, {"tests_pass": True, "in_scope": True, "changed": True, "dedup": True}, cost_usd=0.001, seconds=1.0), task_result({"id": "s2", "skill": "refactor_scope", "checks": ["tests_pass", "in_scope", "changed", "dedup"]}, {"tests_pass": True, "in_scope": True, "changed": True, "dedup": True}, cost_usd=0.001, seconds=1.0), task_result({"id": "s2", "skill": "refactor_scope", "checks": ["tests_pass", "in_scope", "changed", "dedup"]}, {"tests_pass": True, "in_scope": False, "changed": True, "dedup": True}, cost_usd=0.001, seconds=1.0), task_result({"id": "p", "skill": "green_patch", "checks": ["tests_pass"]}, {"tests_pass": True}, cost_usd=0.001, seconds=1.0), task_result({"id": "l", "skill": "long_reply", "checks": ["tests_pass"]}, {"tests_pass": True}, cost_usd=0.001, seconds=1.0)])
+    And steady = model_profile("steady", 1, [task_result({"id": "s2", "skill": "refactor_scope", "checks": ["tests_pass", "in_scope", "changed", "dedup"]}, {"tests_pass": True, "in_scope": True, "changed": True, "dedup": True}, cost_usd=0.01, seconds=1.0), task_result({"id": "p", "skill": "green_patch", "checks": ["tests_pass"]}, {"tests_pass": True}, cost_usd=0.01, seconds=1.0), task_result({"id": "l", "skill": "long_reply", "checks": ["tests_pass"]}, {"tests_pass": True}, cost_usd=0.01, seconds=1.0)])
+    Then drifty["skills"]["refactor_scope"]["score"] == 0.917
+    And drifty["skills"]["refactor_scope"]["failed_checks"] == {"in_scope": 1}
+    And pick_model([drifty, steady], "refactor") == "steady"
+    And pick_model([drifty, steady], "refactor", must_pass=()) == "drifty"
+    And ROLE_MUST_PASS == {"red": ("passes_reference",), "refactor": ("in_scope",)}
+
+  @rule-R9
+  Scenario: A profile saved before failed_checks existed counts as no failures
+    Given old = {"model": "old", "version": 1, "skills": {"refactor_scope": {"score": 1.0, "cost_usd": 0.001}, "green_patch": {"score": 1.0, "cost_usd": 0.001}, "long_reply": {"score": 1.0, "cost_usd": 0.001}}}
+    Then pick_model([old], "refactor") == "old"
 
   @rule-R4
   Scenario: An unknown role is refused
