@@ -1,0 +1,8 @@
+from settings import load_settings
+
+TEXT = "name = shop\nport = 8080\n# a comment\ncolour = red\ndebug = yes\n"
+
+
+def test_known_keys_are_read_and_unknown_keys_are_left_out():
+    assert load_settings(TEXT) == {"name": "shop", "port": 8080, "debug": True}
+    assert load_settings("") == {}

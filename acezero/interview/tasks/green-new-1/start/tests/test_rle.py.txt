@@ -1,0 +1,16 @@
+import pytest
+
+from rle import decode, encode
+
+
+def test_text_is_encoded_as_runs_and_decoded_back():
+    assert encode("aaab") == "a3b1"
+    assert decode("a3b1") == "aaab"
+    assert encode("") == ""
+    assert decode("") == ""
+    assert decode(encode("zzzzzzzzzzzzq")) == "zzzzzzzzzzzzq"
+    assert encode("zzzzzzzzzzzzq") == "z12q1"
+    with pytest.raises(ValueError):
+        decode("a")
+    with pytest.raises(ValueError):
+        decode("3a")

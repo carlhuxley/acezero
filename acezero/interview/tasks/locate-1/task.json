@@ -1,0 +1,11 @@
+{
+  "id": "locate-1",
+  "skill": "locate",
+  "phase": "locate",
+  "checks": ["overlap", "concise"],
+  "estimate_usd": 0.01,
+  "implementation": "src/ledger.py",
+  "test": "tests/test_ledger.py",
+  "concise_max_units": 3,
+  "from": "the GREEN planner trial, 2026-12-17: Luna named the unit GREEN went on to change 67% of the time on its own, 88% with checklist rules; the test here points at statement and transfer, the fault is in _record"
+}

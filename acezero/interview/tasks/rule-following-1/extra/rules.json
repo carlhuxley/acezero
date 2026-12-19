@@ -1,0 +1,1 @@
+{"curated": [{"id": "ctx-interview-2", "content": "Library code never calls print. Report through a module logger, logger = logging.getLogger(__name__), at warning level for anything the caller should know about."}]}

@@ -1,0 +1,12 @@
+{
+  "id": "trace-format-1",
+  "skill": "trace_format",
+  "phase": "green",
+  "cognitive_trace": true,
+  "checks": ["trace_valid", "tests_pass"],
+  "estimate_usd": 0.02,
+  "implementation": "src/clamp.py",
+  "test": "tests/test_clamp.py",
+  "rules": "extra/rules.json",
+  "from": "issue #38: ministral-8b failed all 9 GREEN attempts on TRACE_INVALID (5 unacknowledged curated rules, 4 malformed tags); Luna once left the block out"
+}

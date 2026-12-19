@@ -1,0 +1,11 @@
+{
+  "id": "long-reply-1",
+  "skill": "long_reply",
+  "phase": "green",
+  "patch_mode": false,
+  "checks": ["not_truncated", "tests_pass", "in_scope"],
+  "estimate_usd": 0.04,
+  "implementation": "src/units.py",
+  "test": "tests/test_units.py",
+  "from": "lineage_verifier build, 2026-12-17: whole-file REFACTOR replies from qwen4-35b were cut off at the output limit (finish_reason=length) on a 595-line module; whole-file replies also tend to change code the cycle did not touch"
+}

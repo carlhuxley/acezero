@@ -1,0 +1,19 @@
+import pytest
+
+from words import top_words
+
+WORDS = ['harbour', 'lantern', 'meadow', 'copper', 'willow', 'granite', 'ember', 'thistle', 'saffron', 'quartz', 'bramble', 'cinder', 'juniper', 'marble', 'nettle', 'orchard', 'pebble', 'russet', 'sorrel', 'tansy']
+
+
+@pytest.mark.parametrize("word", [word + suffix for word in WORDS for suffix in "abcdefghijklmno"])
+def test_a_single_word_is_counted_once(word):
+    assert top_words(word, 5) == [(word, 1)]
+
+
+def test_words_are_lowercased_and_the_most_frequent_come_first():
+    assert top_words("Tea tea TEA cake cake bun", 2) == [("tea", 3), ("cake", 2)]
+
+
+def test_ties_are_broken_alphabetically():
+    assert top_words("zeta zeta alpha alpha beta", 2) == [("alpha", 2), ("zeta", 2)]
+    assert top_words("b a c b", 3) == [("b", 2), ("a", 1), ("c", 1)]

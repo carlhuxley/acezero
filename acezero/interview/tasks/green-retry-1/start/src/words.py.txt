@@ -1,0 +1,8 @@
+import re
+from collections import Counter
+
+
+def top_words(text, n):
+    """The n most frequent words, lowercased, as (word, count) pairs."""
+    counts = Counter(re.findall(r"[a-z']+", text.lower()))
+    return counts.most_common(n)

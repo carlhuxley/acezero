@@ -1,0 +1,433 @@
+"""Unit conversions.
+
+Each converter takes a number in one unit and returns it in another.
+Values below a unit's physical lower bound are refused with ValueError.
+"""
+
+CONVERTERS = {}
+
+
+def _register(function):
+    """Add function to CONVERTERS under its name."""
+    CONVERTERS[function.__name__] = function
+    return function
+
+
+@_register
+def metres_to_feet(value):
+    """Metres to feet.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, metres_to_feet(10) returns 32.8084.
+    """
+    if value < 0:
+        raise ValueError("metres cannot be below 0")
+    return round(value * 3.28084, 6)
+
+
+@_register
+def feet_to_metres(value):
+    """Feet to metres.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, feet_to_metres(10) returns 3.048.
+    """
+    if value < 0:
+        raise ValueError("feet cannot be below 0")
+    return round(value * 0.3048, 6)
+
+
+@_register
+def kilometres_to_miles(value):
+    """Kilometres to miles.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, kilometres_to_miles(10) returns 6.21371.
+    """
+    if value < 0:
+        raise ValueError("kilometres cannot be below 0")
+    return round(value * 0.621371, 6)
+
+
+@_register
+def miles_to_kilometres(value):
+    """Miles to kilometres.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, miles_to_kilometres(10) returns 16.09344.
+    """
+    if value < 0:
+        raise ValueError("miles cannot be below 0")
+    return round(value * 1.609344, 6)
+
+
+@_register
+def centimetres_to_inches(value):
+    """Centimetres to inches.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, centimetres_to_inches(10) returns 3.93701.
+    """
+    if value < 0:
+        raise ValueError("centimetres cannot be below 0")
+    return round(value * 0.393701, 6)
+
+
+@_register
+def inches_to_centimetres(value):
+    """Inches to centimetres.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, inches_to_centimetres(10) returns 25.4.
+    """
+    if value < 0:
+        raise ValueError("inches cannot be below 0")
+    return round(value * 2.54, 6)
+
+
+@_register
+def kilograms_to_pounds(value):
+    """Kilograms to pounds.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, kilograms_to_pounds(10) returns 22.0462.
+    """
+    if value < 0:
+        raise ValueError("kilograms cannot be below 0")
+    return round(value * 2.20462, 6)
+
+
+@_register
+def pounds_to_kilograms(value):
+    """Pounds to kilograms.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, pounds_to_kilograms(10) returns 4.53592.
+    """
+    if value < 0:
+        raise ValueError("pounds cannot be below 0")
+    return round(value * 0.453592, 6)
+
+
+@_register
+def grams_to_ounces(value):
+    """Grams to ounces.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, grams_to_ounces(10) returns 0.35274.
+    """
+    if value < 0:
+        raise ValueError("grams cannot be below 0")
+    return round(value * 0.035274, 6)
+
+
+@_register
+def ounces_to_grams(value):
+    """Ounces to grams.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, ounces_to_grams(10) returns 283.495.
+    """
+    if value < 0:
+        raise ValueError("ounces cannot be below 0")
+    return round(value * 28.3495, 6)
+
+
+@_register
+def litres_to_gallons(value):
+    """Litres to US gallons.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, litres_to_gallons(10) returns 2.64172.
+    """
+    if value < 0:
+        raise ValueError("litres cannot be below 0")
+    return round(value * 0.264172, 6)
+
+
+@_register
+def gallons_to_litres(value):
+    """Us gallons to litres.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, gallons_to_litres(10) returns 37.8541.
+    """
+    if value < 0:
+        raise ValueError("US gallons cannot be below 0")
+    return round(value * 3.78541, 6)
+
+
+@_register
+def millilitres_to_fluid_ounces(value):
+    """Millilitres to US fluid ounces.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, millilitres_to_fluid_ounces(10) returns 0.33814.
+    """
+    if value < 0:
+        raise ValueError("millilitres cannot be below 0")
+    return round(value * 0.033814, 6)
+
+
+@_register
+def fluid_ounces_to_millilitres(value):
+    """Us fluid ounces to millilitres.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, fluid_ounces_to_millilitres(10) returns 295.735.
+    """
+    if value < 0:
+        raise ValueError("US fluid ounces cannot be below 0")
+    return round(value * 29.5735, 6)
+
+
+@_register
+def celsius_to_fahrenheit(value):
+    """Degrees celsius to degrees Fahrenheit.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, celsius_to_fahrenheit(10) returns 50.0.
+    """
+    if value < -273.15:
+        raise ValueError("degrees Celsius cannot be below -273.15")
+    return round(value * 1.8 + 32, 6)
+
+
+@_register
+def fahrenheit_to_celsius(value):
+    """Degrees fahrenheit to degrees Celsius.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, fahrenheit_to_celsius(10) returns -12.222222.
+    """
+    if value < -459.67:
+        raise ValueError("degrees Fahrenheit cannot be below -459.67")
+    return round(value * 0.5555555555555556 - 17.77777777777778, 6)
+
+
+@_register
+def celsius_to_kelvin(value):
+    """Degrees celsius to kelvin.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, celsius_to_kelvin(10) returns 283.15.
+    """
+    if value < -273.15:
+        raise ValueError("degrees Celsius cannot be below -273.15")
+    return round(value + 273.15, 6)
+
+
+@_register
+def kelvin_to_celsius(value):
+    """Kelvin to degrees Celsius.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, kelvin_to_celsius(10) returns -263.15.
+    """
+    return round(value - 273.15, 6)
+
+
+@_register
+def kilometres_per_hour_to_metres_per_second(value):
+    """Km/h to m/s.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, kilometres_per_hour_to_metres_per_second(10) returns 2.777778.
+    """
+    if value < 0:
+        raise ValueError("km/h cannot be below 0")
+    return round(value * 0.2777777777777778, 6)
+
+
+@_register
+def metres_per_second_to_kilometres_per_hour(value):
+    """M/s to km/h.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, metres_per_second_to_kilometres_per_hour(10) returns 36.0.
+    """
+    if value < 0:
+        raise ValueError("m/s cannot be below 0")
+    return round(value * 3.6, 6)
+
+
+@_register
+def knots_to_kilometres_per_hour(value):
+    """Knots to km/h.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, knots_to_kilometres_per_hour(10) returns 18.52.
+    """
+    if value < 0:
+        raise ValueError("knots cannot be below 0")
+    return round(value * 1.852, 6)
+
+
+@_register
+def kilometres_per_hour_to_knots(value):
+    """Km/h to knots.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, kilometres_per_hour_to_knots(10) returns 5.399568.
+    """
+    if value < 0:
+        raise ValueError("km/h cannot be below 0")
+    return round(value * 0.5399568034557235, 6)
+
+
+@_register
+def square_metres_to_square_feet(value):
+    """Square metres to square feet.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, square_metres_to_square_feet(10) returns 107.639.
+    """
+    if value < 0:
+        raise ValueError("square metres cannot be below 0")
+    return round(value * 10.7639, 6)
+
+
+@_register
+def square_feet_to_square_metres(value):
+    """Square feet to square metres.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, square_feet_to_square_metres(10) returns 0.92903.
+    """
+    if value < 0:
+        raise ValueError("square feet cannot be below 0")
+    return round(value * 0.092903, 6)
+
+
+@_register
+def hectares_to_acres(value):
+    """Hectares to acres.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, hectares_to_acres(10) returns 24.7105.
+    """
+    if value < 0:
+        raise ValueError("hectares cannot be below 0")
+    return round(value * 2.47105, 6)
+
+
+@_register
+def acres_to_hectares(value):
+    """Acres to hectares.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, acres_to_hectares(10) returns 4.04686.
+    """
+    if value < 0:
+        raise ValueError("acres cannot be below 0")
+    return round(value * 0.404686, 6)
+
+
+@_register
+def kilowatts_to_horsepower(value):
+    """Kilowatts to horsepower.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, kilowatts_to_horsepower(10) returns 13.4102.
+    """
+    if value < 0:
+        raise ValueError("kilowatts cannot be below 0")
+    return round(value * 1.34102, 6)
+
+
+@_register
+def horsepower_to_kilowatts(value):
+    """Horsepower to kilowatts.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, horsepower_to_kilowatts(10) returns 7.457.
+    """
+    if value < 0:
+        raise ValueError("horsepower cannot be below 0")
+    return round(value * 0.7457, 6)
+
+
+@_register
+def joules_to_calories(value):
+    """Joules to calories.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, joules_to_calories(10) returns 2.39006.
+    """
+    if value < 0:
+        raise ValueError("joules cannot be below 0")
+    return round(value * 0.239006, 6)
+
+
+@_register
+def calories_to_joules(value):
+    """Calories to joules.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, calories_to_joules(10) returns 41.84.
+    """
+    if value < 0:
+        raise ValueError("calories cannot be below 0")
+    return round(value * 4.184, 6)
+
+
+@_register
+def bar_to_psi(value):
+    """Bar to psi.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, bar_to_psi(10) returns 145.038.
+    """
+    if value < 0:
+        raise ValueError("bar cannot be below 0")
+    return round(value * 14.5038, 6)
+
+
+@_register
+def psi_to_bar(value):
+    """Psi to bar.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, psi_to_bar(10) returns 0.689476.
+    """
+    if value < 0:
+        raise ValueError("psi cannot be below 0")
+    return round(value * 0.0689476, 6)
+
+
+@_register
+def pascals_to_bar(value):
+    """Pascals to bar.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, pascals_to_bar(10) returns 0.0001.
+    """
+    if value < 0:
+        raise ValueError("pascals cannot be below 0")
+    return round(value * 1e-05, 6)
+
+
+@_register
+def bar_to_pascals(value):
+    """Bar to pascals.
+
+    Takes a number and returns it converted, rounded to six places.
+    For example, bar_to_pascals(10) returns 1000000.0.
+    """
+    if value < 0:
+        raise ValueError("bar cannot be below 0")
+    return round(value * 100000.0, 6)
+
+
+def convert(name, value):
+    """Convert value with the converter called name."""
+    try:
+        converter = CONVERTERS[name]
+    except KeyError:
+        raise ValueError(f"no converter called {name!r}") from None
+    return converter(value)
+
+
+def converters_from(unit):
+    """Names of the converters that start from unit, sorted."""
+    return sorted(name for name in CONVERTERS if name.startswith(f"{unit}_to_"))
