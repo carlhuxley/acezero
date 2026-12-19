@@ -43,6 +43,12 @@ class ProjectConfig:
     ladder_max_attempts: int = 4
     ladder_min_samples: int = 5
     ladder_threshold: float = 0.5
+    # features/phase_routing.feature: a ladder per phase, cheapest first.
+    # "green" is model_ladder's newer spelling; "red" and "refactor" give
+    # those phases their own models. Empty keeps today's behaviour.
+    phase_models: dict[str, list[str]] = field(default_factory=dict)
+    # How many cycles of one build may use GREEN's top rung; 0 = no cap.
+    top_rung_cycles: int = 0
     # Per-role "<provider>/<model>" refs for `ace project`. Empty
     # string means "not configured" -- cmd_project resolves the fallback
     # chain (architect/worker fall back to the routed/default base model,
@@ -219,6 +225,13 @@ class ProjectConfig:
         repair_model = _validate_model_ref("repair_model", raw.get("repair_model", ""))
         escalation_model = _validate_model_ref("escalation_model", raw.get("escalation_model", ""))
         model_ladder = _str_list(raw.get("model_ladder"))
+        phase_models = _phase_models(raw.get("phase_models"))
+        if "green" in phase_models:
+            if model_ladder:
+                raise ValueError(
+                    "model_ladder and phase_models.green are the same setting: give one"
+                )
+            model_ladder = phase_models["green"]
         if model_ladder:
             from acezero.utils.cycle_routing import validate_ladder
 
@@ -243,6 +256,8 @@ class ProjectConfig:
             ladder_max_attempts=int(raw.get("ladder_max_attempts", 4)),
             ladder_min_samples=int(raw.get("ladder_min_samples", 5)),
             ladder_threshold=float(raw.get("ladder_threshold", 0.5)),
+            phase_models=phase_models,
+            top_rung_cycles=_top_rung_cycles(raw.get("top_rung_cycles", 0)),
             architect_model=architect_model,
             worker_model=worker_model,
             repair_model=repair_model,
@@ -271,6 +286,29 @@ class ProjectConfig:
             if hasattr(mode, "validate"):
                 mode.validate(config)
         return config
+
+
+def _phase_models(value: object) -> dict[str, list[str]]:
+    """phase_models (features/phase_routing.feature): {} when unset, else
+    each phase's ladder, checked as model_ladder is."""
+    if value is None or value == {}:
+        return {}
+    from acezero.utils.phase_routing import validate_phase_models
+
+    problems = validate_phase_models(value)
+    if problems:
+        raise ValueError("; ".join(problems))
+    for phase, ladder in value.items():
+        for ref in ladder:
+            _validate_model_ref(f"phase_models.{phase}", ref)
+    return {phase: list(ladder) for phase, ladder in value.items()}
+
+
+def _top_rung_cycles(value: object) -> int:
+    """top_rung_cycles: a whole number of cycles, 0 for no cap."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"top_rung_cycles: must be a whole number of at least 0, got {value!r}")
+    return value
 
 
 def _mutation_limit(value: object) -> int:

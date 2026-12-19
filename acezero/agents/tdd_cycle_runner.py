@@ -44,6 +44,7 @@ from acezero.ui.broadcaster import (
 from acezero.ui.events import ExecutionStreamEvent, PlaybookDeltaEvent
 from acezero.utils.build_cost import cycle_cost
 from acezero.utils.cycle_routing import attribution
+from acezero.utils.phase_routing import refactor_continues, refactor_outcome, rung_for
 from acezero.utils.pytest_digest import failure_digest
 
 logger = logging.getLogger(__name__)
@@ -265,9 +266,24 @@ class TDDCycleRunner:
         tag_retrieved_bullets: bool = False,
         attempt_plan: list[str] | None = None,
         plan_clients: dict | None = None,
+        red_ladder: list[str] | None = None,
+        refactor_ladder: list[str] | None = None,
+        phase_clients: dict | None = None,
+        base_model: str | None = None,
         event_log=None,
     ) -> None:
         self._pod = pod
+        # features/phase_routing.feature: RED's and REFACTOR's own ladders
+        # (model ids, cheapest first), the client of every id, and the
+        # build's base model to return to. Empty ladders keep today's
+        # behaviour: RED and REFACTOR run on whatever model is current.
+        self._red_ladder = list(red_ladder or [])
+        self._refactor_ladder = list(refactor_ladder or [])
+        self._phase_clients = dict(phase_clients or {})
+        self._base_model = base_model
+        self._red_models: list[str] = []
+        self._refactor_models: list[str] = []
+        self._refactor_outcome: str | None = None
         self._event_log = event_log
         self._event_log_warning_emitted = False
         # Attempt numbers for event-log records, per (cycle, phase).
@@ -558,6 +574,47 @@ class TDDCycleRunner:
                     continue
                 emit_diff(path, before[path], code, kept=False)
 
+    def _switch_model(self, model_ref: str) -> None:
+        """Route the pod's following calls to model_ref, a phase ladder's
+        rung or the base model (features/phase_routing.feature)."""
+        client = self._phase_clients.get(model_ref) or self._plan_clients.get(model_ref)
+        if client is None:
+            raise KeyError(f"no client for model {model_ref!r}")
+        self._pod.use_llm_client(client)
+        self._current_model = model_ref
+
+    def _red_rung(self, attempt: int) -> None:
+        """Before RED attempt `attempt` (from 0): its rung of RED's ladder."""
+        if self._red_ladder:
+            model = rung_for(self._red_ladder, attempt)
+            self._switch_model(model)
+            self._red_models.append(model)
+
+    def _back_from_phase(self) -> None:
+        """After RED or REFACTOR ran on their own ladder: back to the model
+        GREEN starts on (the plan's first rung), else the base model."""
+        target = self._attempt_plan[0] if self._attempt_plan else self._base_model
+        if target is not None:
+            self._switch_model(target)
+
+    def _run_refactor_ladder(self, spec: PodSpec) -> PhaseResult:
+        """REFACTOR over its own ladder: each rung in turn until a refactor is
+        kept or proposes no change; a skipped or failed one tries the next
+        rung. The pod commits a refactor only when it passes, so a failed
+        rung leaves GREEN's code for the next (features/phase_routing.feature)."""
+        result = None
+        for model in self._refactor_ladder:
+            self._switch_model(model)
+            self._refactor_models.append(model)
+            result = self._run_phase(
+                "REFACTOR", lambda: self._pod.run_refactor(spec), spec.cycle_number, spec=spec
+            )
+            self._refactor_outcome = refactor_outcome(bool(result.passed), result.output or "")
+            if _is_abort(result) or not refactor_continues(self._refactor_outcome):
+                break
+        self._back_from_phase()
+        return result
+
     def _use_model(self, model_ref: str) -> None:
         """Route the pod's following calls to model_ref (attempt plan only)."""
         self._pod.use_llm_client(self._plan_clients[model_ref])
@@ -587,10 +644,11 @@ class TDDCycleRunner:
         #: GREEN may only change the implementation, so a RED test it
         # can't pass would otherwise fail every later cycle's GREEN too.
         pre_red_test = spec.test_file.read_text() if spec.test_file.exists() else None
+        self._red_rung(0)
         red_result = self._run_phase(
             "RED", lambda: self._pod.run_red(spec), spec.cycle_number, spec=spec
         )
-        for _ in range(self._max_red_attempts - 1):
+        for red_attempt in range(1, self._max_red_attempts):
             red_never_pulsed = red_result.output == "" and bool(red_result.error)
             red_security_gate_failure = _is_red_security_gate_failure(red_result)
             if _is_abort(red_result) or red_security_gate_failure or not red_never_pulsed:
@@ -599,10 +657,13 @@ class TDDCycleRunner:
             # RED_INVALID verdict). GREEN keeps the original `spec`, so it
             # never inherits RED's rejection reason.
             red_retry_spec = dataclasses.replace(spec, error_output=red_result.error)
+            self._red_rung(red_attempt)
             red_result = self._run_phase(
                 "RED", lambda rs=red_retry_spec: self._pod.run_red(rs), spec.cycle_number, spec=spec
             )
 
+        if self._red_ladder:
+            self._back_from_phase()
         red_never_pulsed = red_result.output == "" and bool(red_result.error)
         red_security_gate_failure = _is_red_security_gate_failure(red_result)
         if _is_abort(red_result) or red_security_gate_failure or red_never_pulsed:
@@ -628,9 +689,11 @@ class TDDCycleRunner:
             self._emit_cycle_completed(spec, cycle_result, time.monotonic() - cycle_start)
             return cycle_result
 
+        # The model that wrote the test: RED's last rung when RED has its own
+        # ladder (features/phase_routing.feature), else the current model.
         self._emit(_AuditEventType.TEST_GENERATED, {
             "test_name": spec.test_file.stem, "cycle": spec.cycle_number,
-        })
+        }, actor_id=self._red_models[-1] if self._red_models else None)
 
         # A RED test that passes straight away means the code already does
         # what the scenario asks. Running GREEN anyway asks the model to fix
@@ -770,9 +833,12 @@ class TDDCycleRunner:
         self._emit(_AuditEventType.IMPLEMENTATION_GENERATED, implementation_payload)
 
         # --- REFACTOR ---
-        refactor_result = self._run_phase(
-            "REFACTOR", lambda: self._pod.run_refactor(spec), spec.cycle_number, spec=spec
-        )
+        if self._refactor_ladder:
+            refactor_result = self._run_refactor_ladder(spec)
+        else:
+            refactor_result = self._run_phase(
+                "REFACTOR", lambda: self._pod.run_refactor(spec), spec.cycle_number, spec=spec
+            )
         self._mutation_advice(spec)
 
         cycle_result = CycleResult(
@@ -1089,6 +1155,13 @@ class TDDCycleRunner:
         # features/build_cost_wiring.feature: the cycle's tokens, LLM calls
         # and reported cost, for build totals and `ace report`.
         payload.update(cycle_cost(result.token_usage))
+        # features/phase_routing.feature: only when RED or REFACTOR had their
+        # own ladder, so a build without one keeps today's payload.
+        if self._red_models:
+            payload["red_models"] = list(self._red_models)
+        if self._refactor_models:
+            payload["refactor_models"] = list(self._refactor_models)
+            payload["refactor_outcome"] = self._refactor_outcome
         actor_id = None
         if self._attempt_plan:
             # Credit the model of the last GREEN attempt; a cycle with no

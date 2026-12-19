@@ -287,6 +287,15 @@ def build_agent(
 
     audit_client = LocalAuditClient()
 
+    # One client per ref across every ladder (features/phase_routing.feature):
+    # a model on two phases' ladders shares its client and its usage meter.
+    built_clients: dict[str, object] = {}
+
+    def _client(ref: str):
+        if ref not in built_clients:
+            built_clients[ref] = llm_client_from_ref(ref)
+        return built_clients[ref]
+
     routing = None
     cycle_router = None
     if model_ref:
@@ -305,7 +314,7 @@ def build_agent(
         # Keyed by the same "<provider>/<model>" id every audit event already
         # uses as actor_id (claude-cli/opus is "claude-cli/claude-cli:opus"),
         # so a rung's history includes its pinned (--model) builds.
-        ladder_clients = [llm_client_from_ref(ref) for ref in config.model_ladder]
+        ladder_clients = [_client(ref) for ref in config.model_ladder]
         ladder = [_model_id(client) for client in ladder_clients]
         clients = dict(zip(ladder, ladder_clients, strict=True))
         # The cheapest rung is the build's base client: the planner,
@@ -320,7 +329,9 @@ def build_agent(
             threshold=config.ladder_threshold,
             audit_client=audit_client,
             playbook_id=config.playbook_id or None,
+            top_rung_cycles=config.top_rung_cycles,
         )
+        _print_trace_warnings(config)
     else:
         routing = _route_llm(config, audit_client)
         if routing is not None:
@@ -330,6 +341,24 @@ def build_agent(
             llm_client = llm_client_from_ref(config.candidate_models[0])
         else:
             llm_client = default_llm_client()
+
+    phase_routing = None
+    red_refs = config.phase_models.get("red", [])
+    refactor_refs = config.phase_models.get("refactor", [])
+    if not model_ref and (red_refs or refactor_refs):
+        # `--model` pins every phase; otherwise RED and REFACTOR get their own
+        # ladders, keyed by the same "<provider>/<model>" ids as GREEN's.
+        base_model = _model_id(llm_client)
+        phase_clients = {base_model: llm_client}
+        for ref in [*red_refs, *refactor_refs]:
+            client = _client(ref)
+            phase_clients[_model_id(client)] = client
+        phase_routing = {
+            "red_ladder": [_model_id(_client(ref)) for ref in red_refs],
+            "refactor_ladder": [_model_id(_client(ref)) for ref in refactor_refs],
+            "phase_clients": phase_clients,
+            "base_model": base_model,
+        }
 
     playbook_manager = PlaybookManager()
     # features/seed_playbook.feature: a new playbook starts from the seed.
@@ -405,6 +434,7 @@ def build_agent(
         # per-bullet feedback only means something when CGR3 selected them
         tag_retrieved_bullets=config.cgr3_retrieval,
         cycle_router=cycle_router,
+        phase_routing=phase_routing,
     )
     return TDDRunHandle(
         runner=runner,
@@ -494,6 +524,23 @@ def llm_client_from_ref(ref: str):
 
         return ClaudeCliClient(model=model or None)
     return LLMClient(provider=provider, model=model)
+
+
+def _print_trace_warnings(config: ProjectConfig) -> None:
+    """With cognitive_trace on, name the GREEN rungs whose interview failed
+    trace_format (features/phase_routing.feature): advice, never a refusal."""
+    if not config.cognitive_trace:
+        return
+    from acezero.interview.runner import saved_profiles
+    from acezero.utils.phase_routing import trace_warnings
+
+    try:
+        profiles = saved_profiles()
+    except Exception as exc:  # noqa: BLE001 -- advice only, never blocks a build
+        logger.warning("could not read interview profiles: %s", exc)
+        return
+    for warning in trace_warnings(config.model_ladder, profiles, trace=True):
+        print(f"  warning: {warning}")
 
 
 def _model_id(llm_client) -> str:

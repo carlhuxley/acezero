@@ -20,6 +20,7 @@ from pathlib import Path
 
 from acezero.audit.schemas import AuditEventType
 from acezero.utils.cycle_routing import attempt_plan, choose_start, model_stats, task_type_for
+from acezero.utils.phase_routing import cap_top_rung
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,7 @@ class CycleRouter:
         audit_client=None,
         playbook_id: str | None = None,
         pinned_attempts: int | None = None,
+        top_rung_cycles: int = 0,
     ) -> None:
         missing = [ref for ref in ladder if ref not in clients]
         if missing:
@@ -92,6 +94,16 @@ class CycleRouter:
         self._audit_client = audit_client
         self._playbook_id = playbook_id
         self._pinned_attempts = pinned_attempts
+        # features/phase_routing.feature: at most this many cycles of the
+        # build may use the top rung (0 = no cap); top_cycles counts them.
+        self._top_rung_cycles = top_rung_cycles
+        self.top_cycles = 0
+
+    def record_cycle(self, attempt_models: list[str]) -> None:
+        """Count a cycle whose GREEN used the top rung (features/
+        phase_routing.feature); a pinned router has one rung and no cap."""
+        if self._pinned_attempts is None and self.ladder[-1] in attempt_models:
+            self.top_cycles += 1
 
     @classmethod
     def pinned(cls, model_ref: str, client, *, attempts: int) -> CycleRouter:
@@ -110,6 +122,13 @@ class CycleRouter:
             self.ladder, start["index"],
             attempts_per_rung=self._attempts_per_rung, max_attempts=self._max_attempts,
         )
+        capped = cap_top_rung(plan, self.ladder, self.top_cycles, self._top_rung_cycles)
+        if capped != plan:
+            print(f"  cycle {cycle}: {self.ladder[-1]} already used in {self.top_cycles} cycle(s), "
+                  f"the top_rung_cycles cap; this cycle stops below it")
+            plan = capped
+            if start["model"] not in plan:
+                start = {**start, "model": plan[0], "index": self.ladder.index(plan[0])}
         print(f"  cycle {cycle} {task_type}: {start['model']} ({start['reason']})")
         if self._audit_client is not None:
             try:
