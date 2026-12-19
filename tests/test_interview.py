@@ -338,3 +338,54 @@ def test_interview_module_source_contains_no_import_statements():
         isinstance(node, (ast.Import, ast.ImportFrom))
         for node in ast.walk(tree)
     )
+
+
+def test_compare_table_marks_claude_refactor_scope_runs_below_plan():
+    from acezero.utils.interview import compare_table, model_profile, task_result
+
+    claude = model_profile(
+        "claude",
+        1,
+        [
+            task_result(
+                {"id": "claude-refactor-1", "skill": "refactor_scope", "checks": ["ok"]},
+                {"ok": 0.5},
+                cost_usd=0.04,
+                seconds=1,
+            ),
+            task_result(
+                {"id": "claude-refactor-2", "skill": "refactor_scope", "checks": ["ok"]},
+                {"ok": 0.5},
+                cost_usd=0.04,
+                seconds=1,
+            ),
+            task_result(
+                {"id": "claude-locate", "skill": "locate", "checks": ["ok"]},
+                {"ok": 1},
+                cost_usd=0.01,
+                seconds=1,
+            ),
+        ],
+    )
+    claude["planned"] = {"refactor_scope": 3, "locate": 1}
+
+    luna = model_profile(
+        "luna",
+        1,
+        [
+            task_result(
+                {"id": "luna-locate", "skill": "locate", "checks": ["ok"]},
+                {"ok": 1},
+                cost_usd=0.01,
+                seconds=1,
+            ),
+        ],
+    )
+
+    assert compare_table([claude, luna]) == (
+        "                claude      luna\n"
+        "locate          1.00        1.00\n"
+        "refactor_scope  0.50 (2/3)  -\n"
+        "score           0.75        1.00\n"
+        "cost            $0.09       $0.01\n"
+    )

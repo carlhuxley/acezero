@@ -3,6 +3,11 @@
 #           --impl acezero/utils/interview.py
 # Rebuild with --test tests/test_interview.py --skip-passed.
 #
+# Amended 2026-12-19: R8 (a score from fewer runs than planned shows its
+# count) and R6's column width, so the table no longer shows a score from
+# two runs the same as one from three. Rebuild with --test
+# tests/test_interview.py --skip-passed.
+#
 # Amended 2026-12-18 after the first build: R7's test read the module by
 # its path on the build machine, which the sandbox doesn't have, so it
 # failed and GREEN was never held to R7 (it imported decimal and added an
@@ -89,10 +94,17 @@
 #        per skill of SKILLS that any profile has, in SKILLS order, then
 #        "score" and "cost" lines. Columns are separated by two spaces; the
 #        first column is the skill padded to the longest first-column
-#        entry; each model column is padded to the longer of the model name
-#        and 6. A cell is the score with 2 decimals, "-" when the profile
-#        lacks the skill; the cost line is "$" plus the cost with 2
-#        decimals. Models are in the order given. Trailing spaces are
+#        entry; each model column is padded to the longest of the model
+#        name, 6 and the column's longest cell. A cell is the score with 2
+#        decimals, "-" when the profile lacks the skill; the cost line is
+#        "$" plus the cost with 2 decimals.
+#   [R8] A profile may carry "planned", a dict of skill -> the runs the
+#        interview planned for it. When a skill's "tasks" is below its
+#        planned count, its cell is the score followed by " (<tasks>/
+#        <planned>)", e.g. "0.50 (2/3)": a score from fewer runs than
+#        planned (the cap skipped some) is shown as such. A skill with no
+#        planned count, or with as many runs as planned, shows the score
+#        alone. A profile without "planned" shows scores alone. Models are in the order given. Trailing spaces are
 #        stripped from each line; every line ends in "\n".
 #   [R7] It is pure and deterministic, reads and writes no file, and
 #        imports nothing (no module at all).
@@ -108,6 +120,8 @@
 #   {"ok": <score>}, cost_usd=<cost>, seconds=<seconds>), then
 #   model_profile(<model>, <version>, those results). Each scenario builds
 #   what it uses in the test itself.
+#   "<model>["planned"] = {...}" sets that key on the profile built for
+#   <model> in the scenario.
 #   "the module's source" is inspect.getsource(acezero.utils.interview),
 #   the imported module, parsed with ast.parse; "has no import statement"
 #   means no ast.Import or ast.ImportFrom node anywhere in the tree. Never
@@ -262,6 +276,19 @@ Feature: Model interview scoring and profiles
       | id | skill       | score | cost | seconds |
       | a  | green_patch | 0.5   | 0.02 | 1       |
     Then compare_table([luna, ministral-8b]) == "             luna    ministral-8b\ngreen_patch  1.00    0.50\nlocate       0.75    -\nscore        0.88    0.50\ncost         $0.30   $0.02\n"
+
+  @rule-R6 @rule-R8
+  Scenario: A score from fewer runs than planned shows its count
+    Given the profile of "claude" at version 1 from:
+      | id | skill          | score | cost | seconds |
+      | a  | refactor_scope | 0.5   | 0.04 | 1       |
+      | b  | refactor_scope | 0.5   | 0.04 | 1       |
+      | c  | locate         | 1     | 0.01 | 1       |
+    And claude["planned"] = {"refactor_scope": 3, "locate": 1}
+    And the profile of "luna" at version 1 from:
+      | id | skill  | score | cost | seconds |
+      | c  | locate | 1     | 0.01 | 1       |
+    Then compare_table([claude, luna]) == "                claude      luna\nlocate          1.00        1.00\nrefactor_scope  0.50 (2/3)  -\nscore           0.75        1.00\ncost            $0.09       $0.01\n"
 
   @rule-R7
   Scenario: The module imports nothing
