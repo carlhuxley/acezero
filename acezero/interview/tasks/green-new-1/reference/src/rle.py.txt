@@ -1,0 +1,12 @@
+import re
+
+
+def encode(text):
+    runs = re.finditer(r"(.)\1*", text, flags=re.DOTALL)
+    return "".join(f"{run.group(1)}{len(run.group(0))}" for run in runs)
+
+
+def decode(code):
+    if not re.fullmatch(r"(?:\D\d+)*", code):
+        raise ValueError(f"not a run-length code: {code!r}")
+    return "".join(char * int(count) for char, count in re.findall(r"(\D)(\d+)", code))

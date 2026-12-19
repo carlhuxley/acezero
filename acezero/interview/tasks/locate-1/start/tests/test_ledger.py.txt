@@ -1,0 +1,17 @@
+import pytest
+
+import ledger
+
+
+@pytest.fixture(autouse=True)
+def fresh():
+    ledger.reset()
+
+
+def test_a_transfer_shows_on_the_statement_with_its_other_account():
+    source = ledger.open_account("ada")
+    target = ledger.open_account("bob")
+    ledger.deposit(source, 50)
+    ledger.transfer(source, target, 20)
+    lines = ledger.statement(source).splitlines()
+    assert lines[2].endswith("withdrawal -20.00  (to A0002)")

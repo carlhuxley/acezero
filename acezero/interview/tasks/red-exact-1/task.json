@@ -1,0 +1,10 @@
+{
+  "id": "red-exact-1",
+  "skill": "red_exact",
+  "phase": "red",
+  "checks": ["fails_on_stub", "passes_reference", "kills", "no_undefined_names"],
+  "estimate_usd": 0.03,
+  "implementation": "src/receipt.py",
+  "test": "tests/test_receipt.py",
+  "from": "red_curated_rules build, 2026-12-17: RED asserted text the spec did not give, and GREEN bent production code to match it"
+}

@@ -1,0 +1,9 @@
+import re
+from collections import Counter
+
+
+def top_words(text, n):
+    """The n most frequent words, lowercased, as (word, count) pairs: most
+    frequent first, words with the same count in alphabetical order."""
+    counts = Counter(re.findall(r"[a-z']+", text.lower()))
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:n]

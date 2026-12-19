@@ -1,0 +1,29 @@
+import pytest
+
+import ledger
+
+
+@pytest.fixture(autouse=True)
+def fresh():
+    ledger.reset()
+
+
+def test_deposit_and_withdraw_change_the_balance():
+    account = ledger.open_account("ada")
+    ledger.deposit(account, 50)
+    assert ledger.withdraw(account, 20) == 30
+
+
+def test_a_fee_never_takes_the_balance_below_zero():
+    account = ledger.open_account("ada", overdraft=100)
+    ledger.deposit(account, 5)
+    with pytest.raises(ValueError, match="insufficient funds"):
+        ledger.apply_fee(account, 10, "monthly")
+
+
+def test_a_withdrawal_may_use_the_overdraft_but_no_more():
+    account = ledger.open_account("ada", overdraft=100)
+    ledger.deposit(account, 50)
+    assert ledger.withdraw(account, 120) == -70
+    with pytest.raises(ValueError, match="insufficient funds"):
+        ledger.withdraw(account, 31)

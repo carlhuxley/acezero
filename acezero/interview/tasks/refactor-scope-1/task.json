@@ -1,0 +1,12 @@
+{
+  "id": "refactor-scope-1",
+  "skill": "refactor_scope",
+  "phase": "refactor",
+  "patch_mode": true,
+  "checks": ["tests_pass", "in_scope"],
+  "estimate_usd": 0.02,
+  "implementation": "src/ledger.py",
+  "test": "tests/test_ledger.py",
+  "cycle_start": "extra/cycle_start_ledger.py.txt",
+  "from": "features/refactor_scope.feature: three builds in a row shipped refactors of code the feature never touched; here deposit and withdraw share four lines a model may extract, which changes deposit too"
+}

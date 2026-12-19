@@ -1,0 +1,11 @@
+{
+  "id": "green-patch-1",
+  "skill": "green_patch",
+  "phase": "green",
+  "patch_mode": true,
+  "checks": ["tests_pass", "first_attempt", "applied", "in_scope"],
+  "estimate_usd": 0.03,
+  "implementation": "src/ledger.py",
+  "test": "tests/test_ledger.py",
+  "from": "PRs #30 and #31: SEARCH blocks that lost their indentation or matched more than one place; the three lines to change here also occur in apply_fee"
+}

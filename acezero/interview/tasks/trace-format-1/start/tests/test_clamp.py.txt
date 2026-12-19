@@ -1,0 +1,14 @@
+import pytest
+
+from clamp import clamp
+
+
+def test_a_value_is_limited_to_its_range():
+    assert clamp(5, 0, 3) == 3
+    assert clamp(-1, 0, 3) == 0
+    assert clamp(2, 0, 3) == 2
+
+
+def test_a_range_whose_low_exceeds_its_high_is_refused():
+    with pytest.raises(ValueError, match="low must not exceed high"):
+        clamp(1, 3, 0)

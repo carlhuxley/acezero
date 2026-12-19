@@ -1,0 +1,15 @@
+WIDTH = 16
+
+
+def receipt(items):
+    lines = []
+    total = 0.0
+    for name, quantity, price in items:
+        cost = quantity * price
+        total += cost
+        label = f"{name} x{quantity}"
+        amount = f"{cost:.2f}"
+        lines.append(label + amount.rjust(WIDTH - len(label)))
+    lines.append("-" * WIDTH)
+    lines.append("TOTAL" + f"{total:.2f}".rjust(WIDTH - len("TOTAL")))
+    return "".join(line + "\n" for line in lines)

@@ -1,0 +1,10 @@
+{
+  "id": "green-new-1",
+  "skill": "green_new",
+  "phase": "green",
+  "checks": ["tests_pass", "first_attempt"],
+  "estimate_usd": 0.02,
+  "implementation": "src/rle.py",
+  "test": "tests/test_rle.py",
+  "from": "baseline: a new pure module from tests, the most common cycle in December's builds"
+}

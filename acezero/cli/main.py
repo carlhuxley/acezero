@@ -351,6 +351,22 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     watch.add_argument("--verbose", "-v", action="store_true", help="Enable debug logging")
 
+    # ace interview (features/model_interview.feature, glue)
+    interview = sub.add_parser(
+        "interview",
+        help="Put a model through small tasks, one per skill, and save its profile",
+    )
+    interview.add_argument("model", nargs="?", help='The model, as "<provider>/<model>"')
+    interview.add_argument("--cap", type=float, default=1.0,
+                           help="Most to spend, in US dollars (default 1.0)")
+    interview.add_argument("--repeat", type=int, default=3,
+                           help="Runs of each task, averaged: a model's replies vary (default 3)")
+    interview.add_argument("--task", action="append", default=None,
+                           help="Run only this task (repeat for more)")
+    interview.add_argument("--compare", action="store_true",
+                           help="Print the saved profiles side by side, and run nothing")
+    interview.add_argument("--verbose", "-v", action="store_true", help="Enable debug logging")
+
     # ace learn-from-commit
     lfc = sub.add_parser(
         "learn-from-commit",
@@ -1416,6 +1432,40 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_interview(args: argparse.Namespace) -> int:
+    """ace interview: put a model through acezero/interview/tasks and save
+    its profile under ACE_HOME/model_profiles, or with --compare print the
+    saved profiles side by side (features/model_interview.feature, glue)."""
+    from acezero.interview import runner
+    from acezero.utils.interview import compare_table
+
+    if args.compare:
+        profiles = runner.saved_profiles()
+        if not profiles:
+            print("No saved interview profiles yet: run `ace interview <model>` first.")
+            return 0
+        print(compare_table(profiles), end="")
+        return 0
+    if not args.model:
+        print("error: name a model, or pass --compare", file=sys.stderr)
+        return 2
+    print(f"Interviewing {args.model} ({args.repeat} run(s) of each task, cap ${args.cap:.2f})")
+    try:
+        record = runner.interview(args.model, cap=args.cap, only=args.task, repeat=args.repeat)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    profile = record["profile"]
+    path = runner.save(record)
+    print(f"\nScore {profile['score']:.2f}, cost ${profile['cost_usd']:.4f}, {profile['seconds']:.0f}s")
+    print(f"  strengths:  {', '.join(profile['strengths']) or '-'}")
+    print(f"  weaknesses: {', '.join(profile['weaknesses']) or '-'}")
+    if record["skipped"]:
+        print(f"  skipped (over the cap): {', '.join(record['skipped'])}")
+    print(f"Saved {path}")
+    return 0
+
+
 def cmd_learn_from_commit(args: argparse.Namespace) -> int:
     """Package a build's snapshot with commit SHA's version of its files into
     <out>/<SHA[:12]>_<stem>.json. Packages only: never touches a playbook."""
@@ -2112,6 +2162,7 @@ def main(argv: list[str] | None = None) -> None:
     _exit_on_termination_signals()
     handlers = {
         "tdd": cmd_tdd,
+        "interview": cmd_interview,
         "learn-from-commit": cmd_learn_from_commit,
         "apply-directive": cmd_apply_directive,
         "project": cmd_project,

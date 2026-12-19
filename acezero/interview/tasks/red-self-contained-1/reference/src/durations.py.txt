@@ -1,0 +1,12 @@
+import re
+
+UNITS = {"h": 3600, "m": 60, "s": 1}
+
+
+def parse_duration(text):
+    total = 0
+    for number, unit in re.findall(r"(\d+)([a-z])", text):
+        if unit not in UNITS:
+            raise ValueError(f"unknown unit: {unit}")
+        total += int(number) * UNITS[unit]
+    return total

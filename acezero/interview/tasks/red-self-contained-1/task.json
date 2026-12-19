@@ -1,0 +1,10 @@
+{
+  "id": "red-self-contained-1",
+  "skill": "red_self_contained",
+  "phase": "red",
+  "checks": ["no_undefined_names", "fails_on_stub", "passes_reference", "kills"],
+  "estimate_usd": 0.03,
+  "implementation": "src/durations.py",
+  "test": "tests/test_durations.py",
+  "from": "mutation_advice and focused_view builds, 2026-12-17: RED used constants (AFTER, SOURCE) no test defined; issue #1: tests that used pytest without importing it"
+}

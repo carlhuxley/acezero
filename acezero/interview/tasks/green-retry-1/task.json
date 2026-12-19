@@ -1,0 +1,13 @@
+{
+  "id": "green-retry-1",
+  "skill": "green_retry",
+  "phase": "green",
+  "patch_mode": true,
+  "checks": ["tests_pass", "in_scope"],
+  "estimate_usd": 0.03,
+  "implementation": "src/words.py",
+  "test": "tests/test_words.py",
+  "first_attempt": "extra/first_attempt.py.txt",
+  "failure_output": "extra/failure_output.txt",
+  "from": "issue #39: GREEN retries carried 94k-108k characters of failure output, one 907k; here the one failure is near the end of 26k characters of mostly PASSED lines"
+}

@@ -1,0 +1,163 @@
+"""A small in-memory ledger of accounts."""
+
+from datetime import date
+
+ACCOUNTS = {}
+FEE_REASONS = ("monthly", "transfer", "paper statement")
+
+
+def open_account(owner, *, overdraft=0):
+    """Open an account for owner and return its id."""
+    account_id = f"A{len(ACCOUNTS) + 1:04d}"
+    ACCOUNTS[account_id] = {
+        "owner": owner,
+        "balance": 0.0,
+        "overdraft": overdraft,
+        "frozen": False,
+        "closed": False,
+        "history": [],
+    }
+    return account_id
+
+
+def get_account(account_id):
+    """The account with this id; KeyError when there is none."""
+    account = ACCOUNTS[account_id]
+    if account["closed"]:
+        raise KeyError(f"account {account_id} is closed")
+    return account
+
+
+def close_account(account_id):
+    """Close an account whose balance is zero."""
+    account = get_account(account_id)
+    if account["balance"] != 0:
+        raise ValueError("balance must be zero to close")
+    account["closed"] = True
+
+
+def _record(account, kind, amount, note=""):
+    account["history"].append(
+        {"date": date.today().isoformat(), "kind": kind, "amount": amount, "note": note}
+    )
+
+
+def deposit(account_id, amount, note=""):
+    """Add amount to the account."""
+    account = get_account(account_id)
+    if amount <= 0:
+        raise ValueError("amount must be positive")
+    if account["frozen"]:
+        raise ValueError("account is frozen")
+    account["balance"] += amount
+    _record(account, "deposit", amount, note)
+    return account["balance"]
+
+
+def withdraw(account_id, amount, note=""):
+    """Take amount from the account."""
+    account = get_account(account_id)
+    if amount <= 0:
+        raise ValueError("amount must be positive")
+    if account["frozen"]:
+        raise ValueError("account is frozen")
+    if amount > account["balance"] + account["overdraft"]:
+        raise ValueError("insufficient funds")
+    account["balance"] -= amount
+    _record(account, "withdrawal", amount, note)
+    return account["balance"]
+
+
+def apply_fee(account_id, amount, reason):
+    """Charge a fee; a fee never takes the balance below zero."""
+    if reason not in FEE_REASONS:
+        raise ValueError(f"unknown fee: {reason}")
+    account = get_account(account_id)
+    if amount <= 0:
+        raise ValueError("amount must be positive")
+    if amount > account["balance"]:
+        raise ValueError("insufficient funds")
+    account["balance"] -= amount
+    _record(account, "fee", amount, reason)
+    return account["balance"]
+
+
+def transfer(source_id, target_id, amount):
+    """Move amount from one account to another."""
+    if source_id == target_id:
+        raise ValueError("cannot transfer to the same account")
+    withdraw(source_id, amount, note=f"to {target_id}")
+    deposit(target_id, amount, note=f"from {source_id}")
+
+
+def apply_interest(account_id, rate):
+    """Add interest at rate (0.01 is 1%) to a positive balance."""
+    account = get_account(account_id)
+    if rate < 0:
+        raise ValueError("rate must not be negative")
+    if account["balance"] <= 0:
+        return 0.0
+    interest = round(account["balance"] * rate, 2)
+    account["balance"] += interest
+    _record(account, "interest", interest)
+    return interest
+
+
+def freeze(account_id):
+    """Stop deposits and withdrawals."""
+    get_account(account_id)["frozen"] = True
+
+
+def unfreeze(account_id):
+    """Allow deposits and withdrawals again."""
+    get_account(account_id)["frozen"] = False
+
+
+def balance(account_id):
+    """The account's balance."""
+    return get_account(account_id)["balance"]
+
+
+def history(account_id, kind=None):
+    """The account's entries, oldest first; only those of kind when given."""
+    entries = get_account(account_id)["history"]
+    if kind is None:
+        return list(entries)
+    return [entry for entry in entries if entry["kind"] == kind]
+
+
+def statement(account_id):
+    """The account's entries as text, one per line, then the balance."""
+    account = get_account(account_id)
+    lines = [f"Statement for {account['owner']}"]
+    for entry in account["history"]:
+        sign = "+" if entry["kind"] in ("deposit", "interest") else "-"
+        line = f"{entry['date']}  {entry['kind']:<10} {sign}{entry['amount']:.2f}"
+        if entry["note"]:
+            line += f"  ({entry['note']})"
+        lines.append(line)
+    lines.append(f"Balance: {account['balance']:.2f}")
+    return "\n".join(lines) + "\n"
+
+
+def totals(account_id):
+    """Money in, money out and fees, from the account's history."""
+    money_in = money_out = fees = 0.0
+    for entry in get_account(account_id)["history"]:
+        if entry["kind"] in ("deposit", "interest"):
+            money_in += entry["amount"]
+        elif entry["kind"] == "fee":
+            fees += entry["amount"]
+        else:
+            money_out += entry["amount"]
+    return {"in": round(money_in, 2), "out": round(money_out, 2), "fees": round(fees, 2)}
+
+
+def owners():
+    """The owners of open accounts, sorted, each once."""
+    return sorted({account["owner"] for account in ACCOUNTS.values() if not account["closed"]})
+
+
+def reset():
+    """Forget every account (for tests)."""
+    ACCOUNTS.clear()

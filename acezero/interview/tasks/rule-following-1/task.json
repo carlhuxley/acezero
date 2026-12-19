@@ -1,0 +1,12 @@
+{
+  "id": "rule-following-1",
+  "skill": "rule_following",
+  "phase": "green",
+  "checks": ["tests_pass", "rule_obeyed"],
+  "estimate_usd": 0.02,
+  "implementation": "src/settings.py",
+  "test": "tests/test_settings.py",
+  "rules": "extra/rules.json",
+  "rule_check": {"forbid": ["print("], "require": ["getLogger(__name__)", ".warning("]},
+  "from": "the curated-rules work, 2026-12-17: GREEN was served reviewed rules and did not always follow them; the test passes either way, so only the rule decides"
+}

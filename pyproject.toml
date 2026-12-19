@@ -100,6 +100,16 @@ exclude = ["acezero.*.attempts*"]
     "harness/ts-harness/*.json",
     "harness/ts-harness/*.js",
     "harness/ts-harness/*.ts",
+    # pytest plugins and the mutant driver the sandbox copies in (harness/
+    # is not a package, so its .py files need listing here)
+    "harness/*.py",
+    # `ace interview`'s fixtures (code stored as .py.txt, so it stays inert)
+    "interview/tasks/README.md",
+    "interview/tasks/*/*.json",
+    "interview/tasks/*/*.feature",
+    "interview/tasks/*/*/*.json",
+    "interview/tasks/*/*/*.txt",
+    "interview/tasks/*/*/*/*.txt",
 ]
 
 [tool.pytest.ini_options]
