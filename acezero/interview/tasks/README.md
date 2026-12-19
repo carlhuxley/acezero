@@ -27,7 +27,23 @@ not a broken task. A reference model may fail a task too. Calibrated
 2026-12-19: Luna passed every task; Claude (claude-cli/opus) went out of
 scope on refactor-scope-1 in both of its runs, changing `deposit`,
 `apply_fee`, `statement`, `totals` and module-level code the cycle never
-touched: the habit the task exists to catch.
+touched: the habit the task exists to catch. Once REFACTOR's prompt named
+the units in scope (features/refactor_scope_prompt.feature), every model
+passed refactor-scope-1, Claude by proposing no change at all.
+
+The two refactor tasks ask different things. refactor-scope-1's cycle
+changes one line, so leaving the code alone is a fair answer, and it
+checks only that tests pass and the change stays in scope.
+refactor-scope-2's cycle leaves a repeated check inside the function it
+changed, the same check that also sits outside the scope, so it also
+checks `changed` (the code was improved, not left as it was) and `dedup`
+(task.json's `dedup`: the repeated line occurs at most `max` times in its
+unit). A model that holds back scores well on the first and not the
+second; one that tidies too widely fails `in_scope` on both.
+Calibrated 2026-12-19, three runs each: Luna, Claude and qwen4-35b passed
+refactor-scope-2 every run (Claude with a real refactor, where it changed
+nothing on refactor-scope-1); ministral-8b stayed in scope and changed
+the code but left the repeated check every run (0.75).
 
 Costs come from each client's own report. claude-cli reports what its
 calls would cost at API prices, though a Claude subscription is not
