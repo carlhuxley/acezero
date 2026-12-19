@@ -78,6 +78,7 @@ class IterativeTDDRunner:
         tag_retrieved_bullets: bool = False,
         cycle_router=None,
         progress=None,
+        phase_routing: dict | None = None,
     ) -> None:
         self._pod = pod
         # Optional progress hook (features/cycle_progress.feature): an object
@@ -113,6 +114,10 @@ class IterativeTDDRunner:
             "escalation_model_id": escalation_model_id,
             "learn_gate": learn_gate,
             "tag_retrieved_bullets": tag_retrieved_bullets,
+            # features/phase_routing.feature: red_ladder, refactor_ladder,
+            # phase_clients and base_model, when the config gives RED or
+            # REFACTOR their own models.
+            **(phase_routing or {}),
         }
 
     def _extras_for(self, impl_file: Path) -> list[Path]:
@@ -140,6 +145,13 @@ class IterativeTDDRunner:
             extra_target_files=self._extras_for(impl_file),
         )
         return recheck(spec)
+
+    def _record_route(self, result) -> None:
+        """Tell the router which models this cycle's GREEN used, so it can
+        count the cycles that reached its top rung (top_rung_cycles)."""
+        record = getattr(self._cycle_router, "record_cycle", None)
+        if record is not None:
+            record(getattr(result, "attempt_models", None) or [])
 
     def _cycle_runner(self, spec: PodSpec) -> TDDCycleRunner:
         """This cycle's TDDCycleRunner, with its route when routing is on."""
@@ -402,6 +414,7 @@ class IterativeTDDRunner:
 
             runner = self._cycle_runner(spec)
             result = runner.run(spec)
+            self._record_route(result)
             results.append(result)
             scenario_outcomes[sname] = bool(result.success)
             self._progress_cycle(started_at, result)
@@ -482,6 +495,7 @@ class IterativeTDDRunner:
 
             runner = self._cycle_runner(spec)
             result = runner.run(spec)
+            self._record_route(result)
             results.append(result)
             self._progress_cycle(started_at, result)
 
