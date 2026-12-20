@@ -218,6 +218,68 @@
 #      drops any that cannot pass in the sandbox before the build.
 #    - Tests: tests/test_caller_context_wiring.py, by hand.
 #
+# 4. A trace judged on what it says, not its XML (added 2026-12-20, #38)
+#    Real failure: with cognitive_trace on, openrouter/mistralai/
+#    ministral-8b-2512 failed every GREEN attempt on TRACE_INVALID, so none
+#    reached the patch or the tests (#38: 9 of 9 attempts, rebuilding
+#    patcher_scoped_reindent; ace interview's trace-format-1: 0 of 3 runs).
+#    Six of its replies, captured 2026-12-20, failed for two reasons:
+#    - Prose the parser takes for markup. "<edge_case>value < low: returns
+#      low.</edge_case>" is not well-formed XML, so the whole trace was
+#      "malformed trace: not well-formed (invalid token)", though every
+#      section was there. GREEN's prompt asks for &lt;, and small models
+#      don't write it. "List<int>" fails the same way, as a mismatched tag.
+#    - Curated rules left unacknowledged. GREEN is served up to 17 curated
+#      playbook rules and must acknowledge each by id; ministral
+#      acknowledged most and dropped 3 to 13. Once the XML parsed, that was
+#      every remaining error: each spec section was present.
+#    With both relaxed, in a trial patched outside the repo, ministral's
+#    trace was accepted and its tests passed in 3 of 3 runs, with 7 to 9
+#    rules still unacknowledged. A list of curated rule ids is a memory test
+#    for a small model, nothing checks the code against it, and rejecting
+#    working code for a short list costs a GREEN attempt. The spec side of
+#    the trace (requirements, the scenario's [Rn] rules, assertions, gaps,
+#    shapes, callers) stays as strict as before.
+#
+#    [R9]  parse_trace, after its "<!" refusal and before parsing, escapes
+#          as text every "&" that does not begin an entity reference
+#          ("&name;", "&#digits;" or "&#xhex;"), and every "<" not followed
+#          by a letter, "_" or "/". So "value < low", "x<=5" and "a && b"
+#          parse as the text they are, and "&lt;" still reads as "<".
+#    [R10] It also escapes "<name" when name is not one of the trace's own
+#          element names (cognitive_trace, the sections and their items)
+#          and the trace has no "</name"; and "</name" for such a name when
+#          the trace has no "<name". So "List<int>" is text, while an
+#          unknown element with both tags ("<notes>...</notes>",
+#          "an <b>empty</b> list") is still "unexpected element <x>". The
+#          trace's own element names are never escaped: a missing or
+#          mismatched tag of the format is still "malformed trace: ".
+#    [R11] check_reply's result gains "warnings": validate_trace's "curated
+#          rule <id> not acknowledged" entries, in their order, taken out
+#          of errors. ok is True exactly when errors is [], so a trace whose
+#          only problem is unacknowledged curated rules is accepted.
+#          "unknown rule <id>" (an id GREEN was not given), the spec-rule
+#          errors and the caller errors stay errors. warnings is [] when
+#          split_reply finds no usable block. validate_trace is unchanged:
+#          it still reports every problem.
+#
+#    Before the build, by hand with this spec: tests/test_cognitive_trace.py's
+#    two exact check_reply results (two trace blocks, and the split errors)
+#    gain "warnings": [] (R11 changes check_reply's exact result; RED may
+#    not edit existing tests).
+#
+#    Hand-written after the build (glue):
+#    - PythonLanguagePod._check_trace records an accepted trace's warnings
+#      as the trace gate's detail ("; ".join(warnings)), so a build's gates
+#      show which rules went unacknowledged.
+#    - GREEN's prompt still asks for every curated rule, unchanged.
+#    - ace interview's trace_format scores change: INTERVIEW_VERSION goes
+#      to 3 (acezero/interview/runner.py), and the models routed with are
+#      re-interviewed.
+#    - Tests: tests/test_cognitive_trace_wiring.py, by hand; its test that a
+#      missing acknowledgement fails the attempt becomes a test that it
+#      passes with the warning as the gate's detail.
+#
 # Not here:
 # - RED and REFACTOR replies. RED writes the test the trace is checked
 #   against; REFACTOR must not change behaviour.
@@ -225,6 +287,8 @@
 #   passes this parser. Its value is that the stated gaps are on record
 #   next to the code.
 # - Retrying only the trace. A rejected reply is a whole failed attempt.
+# - Checking curated rules against the code. Part 4 stops requiring their
+#   acknowledgement; whether the code obeys them is for review and LEARN.
 #
 # Testing strategy:
 # - tests/test_cognitive_trace.py holds every scenario here and imports only
@@ -392,3 +456,46 @@ Feature: GREEN states its constraints before it writes code
     Then ok is False and errors is ["caller acezero/cli/factory.py not acknowledged"]
     And the complete reply with CALLERS added after <shapes> gives ok True, errors [] and trace callers {"acezero/cli/factory.py": "calls neighbourhood(graph, target); its signature is unchanged"}
     And check_reply(COMPLETE_REPLY, curated_ids=["ctx-02672"]) with no callers gives ok True and errors []
+
+  @rule-R9
+  Scenario: Comparisons and ampersands in prose are text, not markup
+    Given the complete trace with its gap replaced by "a < b && c <= 5, x<3, &lt; stays one character"
+    When parse_trace is called on it
+    Then errors is []
+    And gaps is ["a < b && c <= 5, x<3, < stays one character"]
+
+  @rule-R10
+  Scenario: An unpaired unknown tag is text, a paired one is still an unexpected element
+    Given the complete trace with its edge case replaced by "returns List<int> for a<b"
+    And the complete trace with its edge case replaced by "an <b>empty</b> list"
+    When parse_trace is called on each
+    Then the first has errors [] and edge_cases ["returns List<int> for a<b"]
+    And the second has errors ["unexpected element <b>"]
+
+  @rule-R10
+  Scenario: The trace's own tags are never escaped
+    Given the complete trace with its </gaps> closing tag removed
+    And the complete trace with "<gap>" written in place of its "</gap>"
+    When parse_trace is called on each
+    Then each reports exactly one error, starting "malformed trace: "
+
+  @rule-R11
+  Scenario: Unacknowledged curated rules are warnings, and the reply is accepted
+    When check_reply is called on the complete reply with curated_ids ["ctx-02672", "ctx-02673", "ctx-02674"]
+    Then ok is True and errors is []
+    And warnings is ["curated rule ctx-02673 not acknowledged", "curated rule ctx-02674 not acknowledged"]
+    And with curated_ids ["ctx-02672"] warnings is []
+
+  @rule-R11
+  Scenario: An unknown rule and a missing section still reject, beside the warnings
+    Given the complete reply with its <edge_case> removed
+    When check_reply(reply, curated_ids=["ctx-02673"]) is called
+    Then ok is False
+    And errors is ["unknown rule ctx-02672", "no edge cases"]
+    And warnings is ["curated rule ctx-02673 not acknowledged"]
+
+  @rule-R11
+  Scenario: A reply without a usable trace has no warnings
+    When check_reply is called on a reply that is only a python code fence, with curated_ids ["ctx-02672"]
+    Then ok is False and errors is ["missing <cognitive_trace> block"]
+    And warnings is []

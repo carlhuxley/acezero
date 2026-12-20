@@ -39,9 +39,12 @@ TASKS_DIR = Path(__file__).resolve().parent / "tasks"
 #   2  2026-12-19  REFACTOR's prompt names its scope (#42), which moved
 #                  refactor_scope from 0/12 to 12/12 in scope across three
 #                  models; refactor-scope-2 and its changed/dedup checks (#44).
+#   3  2026-12-20  the trace gate reads "<" and "&" in prose as text and lets
+#                  unacknowledged curated rules pass as warnings (#38), which
+#                  moves trace_format for small models.
 # Raise it whenever a change to ACE's prompts, the tasks or their checks
 # can change a score, and re-interview the models you route with.
-INTERVIEW_VERSION = 2
+INTERVIEW_VERSION = 3
 PLAYBOOK_ID = "interview"
 
 
