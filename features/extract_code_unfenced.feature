@@ -1,4 +1,9 @@
-# Not built yet. Build with:
+# Moved 2026-12-20, by hand: the rule now lives in
+# acezero/utils/code_extraction.extract_code, the one Python extractor;
+# worker_agent and simulation_pod import it as _extract_code, and
+# contracts/module_tdd_builder.py (ace project) uses it too.
+#
+# Built 2026-12-18 (against worker_agent) with:
 #   ace tdd --feature features/extract_code_unfenced.feature \
 #           --impl acezero/agents/worker_agent.py \
 #           --test tests/test_extract_code_unfenced.py

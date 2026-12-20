@@ -19,7 +19,12 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from acezero.agents.import_filter import DEFAULT_BLOCKLIST, ForbiddenImportError, ImportFilter
-from acezero.agents.language_pod import PhaseResult, PodSpec
+from acezero.agents.language_pod import (
+    PhaseResult,
+    PodSpec,
+    commit_to_disk,
+    is_security_failure,
+)
 from acezero.agents.podman_orchestrator import PodmanOrchestrator, SecurityBreachError
 from acezero.agents.red_failure_classifier import classify_red_failure
 from acezero.agents.usage_meter import UsageMeter
@@ -38,20 +43,6 @@ from acezero.utils.refactor_scope import changed_units, out_of_scope_changes
 from acezero.utils.rule_coverage import scenario_spec_rules
 
 logger = logging.getLogger(__name__)
-
-
-def commit_to_disk(code: str, dst) -> None:
-    """Atomically write code to dst using os.replace, ending it with a
-    newline: WorkerAgent._extract_code strips every reply, so without this
-    every file ACE wrote lacked one (ruff W292), whatever the model sent."""
-    from pathlib import Path
-    dst = Path(dst)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if code and not code.endswith("\n"):
-        code += "\n"
-    tmp = dst.with_suffix(".tmp")
-    tmp.write_text(code)
-    os.replace(tmp, dst)
 
 
 def _read_guard_baseline_entries(path: Path) -> dict[str, object]:
@@ -350,7 +341,7 @@ class PythonLanguagePod:
             return self._failed_attempt(spec, "sandbox", f"SecurityBreach: {exc}")
         self._record_sandbox_gates()
 
-        if not _is_security_failure(result):
+        if not is_security_failure(result):
             rejected = self._reject_broken_red(result, code, guard["new"], spec)
             self._record_gate(
                 "fails for the right reason",
@@ -1468,7 +1459,7 @@ class PythonLanguagePod:
         else:
             if combined_result.passed:
                 return candidates, []
-            if not _is_security_failure(combined_result):
+            if not is_security_failure(combined_result):
                 failures = _named_failures(combined_result.output or "", candidates)
                 if failures:
                     return self._baseline_named_rechecks(
@@ -1511,7 +1502,7 @@ class PythonLanguagePod:
                 break
             if result.passed:
                 return pending_candidates, skipped
-            if _is_security_failure(result):
+            if is_security_failure(result):
                 break
             failures = _named_failures(result.output or "", pending_candidates)
             if not failures:
@@ -1626,10 +1617,6 @@ def _failure_path(line: str) -> str:
     if path.startswith("/workspace/"):
         path = path[len("/workspace/"):]
     return path
-
-
-def _is_security_failure(result: PhaseResult) -> bool:
-    return result.error is not None and result.error.startswith("Security gate:")
 
 
 def _test_source(code: str, qualified_name: str) -> str:

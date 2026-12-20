@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import logging
 
-import numpy as np
-
 # Try to import torch and sentence-transformers, but fall back to mock if unavailable
 try:
     from sentence_transformers import SentenceTransformer
@@ -22,6 +20,7 @@ except ImportError as e:
     _import_error = e
 
 from acezero.config.settings import settings
+from acezero.utils.similarity import cosine_similarity
 
 logger = logging.getLogger(__name__)
 
@@ -146,32 +145,7 @@ class EmbeddingService:
             return 384
         return self.model.get_sentence_embedding_dimension()
 
-    @staticmethod
-    def cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
-        """
-        Calculate cosine similarity between two embedding vectors.
-
-        Args:
-            vec1: First embedding vector
-            vec2: Second embedding vector
-
-        Returns:
-            Cosine similarity score (0-1)
-        """
-        if not vec1 or not vec2:
-            return 0.0
-
-        v1 = np.array(vec1)
-        v2 = np.array(vec2)
-
-        norm1 = np.linalg.norm(v1)
-        norm2 = np.linalg.norm(v2)
-
-        if norm1 == 0 or norm2 == 0:
-            return 0.0
-
-        return float(np.dot(v1, v2) / (norm1 * norm2))
-
+    cosine_similarity = staticmethod(cosine_similarity)
 
 # Global singleton instance (lazy-loaded)
 _embedding_service: EmbeddingService | None = None

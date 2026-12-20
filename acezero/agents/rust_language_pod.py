@@ -5,8 +5,7 @@
 
 from pathlib import Path
 
-from acezero.agents.go_language_pod import commit_to_disk
-from acezero.agents.language_pod import LanguagePod, PhaseResult, PodSpec
+from acezero.agents.language_pod import LanguagePod, PhaseResult, PodSpec, commit_to_disk
 from acezero.agents.podman_orchestrator import PodmanOrchestrator, SecurityBreachError
 from acezero.agents.rust_runner import lint_suppressions
 from acezero.agents.usage_meter import UsageMeter

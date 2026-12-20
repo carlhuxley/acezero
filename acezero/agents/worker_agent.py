@@ -11,13 +11,12 @@ test execution are the caller's (pod's) responsibility.
 """
 from __future__ import annotations
 
-import ast
 import logging
-import re
 
 from acezero.agents.import_filter import DEFAULT_BLOCKED_BUILTINS, DEFAULT_BLOCKLIST, SAFE_OS_ATTRS
 from acezero.agents.language_pod import PodSpec
 from acezero.agents.prompt_sections import prompt_sections
+from acezero.utils.code_extraction import extract_code as _extract_code
 from acezero.utils.cognitive_trace import split_reply
 from acezero.utils.curated_rules import CURATED_TAG, curated_test_rules
 from acezero.utils.refactor_scope import scope_note
@@ -897,44 +896,4 @@ class WorkerAgent:
             return ""
 
 
-_PYTHON_CODE_START = re.compile(
-    r"^(import\s|from\s\S+\simport\s|def\s|class\s|async def\s|@\w)", re.MULTILINE
-)
-
-
-def _extract_code(content: str) -> str:
-    # Closing fence = a line of its own; code may hold ``` in a string.
-    match = re.search(r"```python\n(.*?)^[ \t]*```[ \t]*$", content, re.DOTALL | re.MULTILINE)
-    if match:
-        return match.group(1).strip()
-    match = re.search(r"```\w*\n(.*?)^[ \t]*```[ \t]*$", content, re.DOTALL | re.MULTILINE)
-    if match:
-        return match.group(1).strip()
-    # Unclosed fence (model truncated before closing ```)
-    match = re.search(r"```(?:\w+)?\n(.*?)$", content, re.DOTALL)
-    if match:
-        return match.group(1).strip()
-    # No fence at all -- preserve a complete Python module before trying to
-    # discard any conversational preamble.
-    unfenced = content.strip()
-    try:
-        module = ast.parse(unfenced)
-    except SyntaxError:
-        pass
-    else:
-        first = module.body[0] if module.body else None
-        has_leading_expression = isinstance(first, ast.Expr)
-        is_module_docstring = has_leading_expression and isinstance(
-            first.value, ast.Constant
-        ) and isinstance(first.value.value, str)
-        if not has_leading_expression or is_module_docstring:
-            return unfenced
-
-    # The LLM occasionally skips a fence and replies with a conversational
-    # preamble directly followed by source. Drop everything before the first
-    # line that's actually Python.
-    code_match = _PYTHON_CODE_START.search(content)
-    if code_match:
-        return content[code_match.start():].strip()
-    return content.strip()
 

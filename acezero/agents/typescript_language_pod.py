@@ -9,22 +9,20 @@ and TypeScriptRunner for isolated vitest execution. File extensions are .ts
 and test files follow the {stem}.test.ts convention.
 """
 import logging
-import os
 from pathlib import Path
 
-from acezero.agents.language_pod import PhaseResult, PodSpec, TokenUsage
+from acezero.agents.language_pod import (
+    PhaseResult,
+    PodSpec,
+    TokenUsage,
+    commit_to_disk,
+    is_security_failure,
+)
 from acezero.agents.podman_orchestrator import PodmanOrchestrator, SecurityBreachError
 from acezero.agents.usage_meter import UsageMeter
 from acezero.utils.patcher import apply_multi_file_patch
 
 logger = logging.getLogger(__name__)
-
-
-def commit_to_disk(code: str, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_suffix(".tmp")
-    tmp.write_text(code, encoding="utf-8")
-    os.replace(tmp, dst)
 
 
 class TypeScriptLanguagePod:
@@ -102,7 +100,7 @@ class TypeScriptLanguagePod:
             self._record_usage(spec.cycle_number)
             return PhaseResult(passed=False, output="", error=f"SecurityBreach: {exc}")
 
-        if not _is_security_failure(result):
+        if not is_security_failure(result):
             commit_to_disk(code, spec.test_file)
         self._record_usage(spec.cycle_number)
         return result
@@ -259,10 +257,6 @@ class TypeScriptLanguagePod:
 
     def _record_usage(self, cycle_number: int) -> None:
         self._usage.record(cycle_number)
-
-
-def _is_security_failure(result: PhaseResult) -> bool:
-    return result.error is not None and result.error.startswith("Security gate:")
 
 
 def _ensure_test_import(code: str, stem: str) -> str:

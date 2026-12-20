@@ -7,6 +7,7 @@ LanguagePod protocol — language-agnostic interface for TDD execution pods.
 Each pod implements RED → GREEN → REFACTOR for one target language.
 The LEARN phase (playbook bullets) remains in the harness.
 """
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -106,3 +107,22 @@ class LanguagePod(Protocol):
     def token_usage(self) -> list[TokenUsage]:
         """Return per-cycle token consumption, ordered by cycle_number."""
         ...
+
+
+def commit_to_disk(code: str, dst) -> None:
+    """Atomically write code to dst using os.replace, ending it with a
+    newline: the code extractors strip every reply, so without this every
+    file ACE wrote lacked one (ruff W292), whatever the model sent."""
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if code and not code.endswith("\n"):
+        code += "\n"
+    tmp = dst.with_suffix(".tmp")
+    tmp.write_text(code, encoding="utf-8")
+    os.replace(tmp, dst)
+
+
+def is_security_failure(result: PhaseResult) -> bool:
+    """True when the sandbox's security gate refused the run."""
+    return result.error is not None and result.error.startswith("Security gate:")
+
