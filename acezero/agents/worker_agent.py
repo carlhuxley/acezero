@@ -35,6 +35,14 @@ _TECH_STACK = {"language": "python", "testing": "pytest"}
 # WorkerAgent.generate_refactor_patch's "nothing worth changing" reply.
 NO_REFACTOR_CHANGES = "NO_CHANGES"
 
+# features/refactor_size.feature (glue): REFACTOR's rule when the size check is on.
+_REFACTOR_SIZE_RULE = (
+    "A refactor that makes the code bigger is dropped. Size is counted in syntax "
+    "nodes, so comments, docstrings and line breaks are free. Shrink the code or "
+    "leave it: remove duplication and dead code, and inline a helper or constant "
+    "used once. Do not split code into more functions or name a value used once."
+)
+
 # The sandbox's static import filter rejects these outright and does NOT retry,
 # so every prompt has to warn the model up front (see acezero/agents/import_filter.py).
 _SANDBOX_IMPORT_RULE = (
@@ -256,7 +264,7 @@ class WorkerAgent:
         self, llm_client, playbook_manager=None, context_map=None, temperature: float = 0.0,
         retrieval_service=None, team_id: str | None = None, project_id: str | None = None,
         project_path: str | None = None, playbook_id: str | None = None,
-        cognitive_trace: bool = False,
+        cognitive_trace: bool = False, refactor_size_check: bool = False,
     ) -> None:
         self.llm_client = llm_client
         self.event_sink = None
@@ -295,6 +303,7 @@ class WorkerAgent:
         # curated -- before anything is applied. False keeps today's prompts
         # and parsing exactly.
         self.cognitive_trace = cognitive_trace
+        self.refactor_size_check = refactor_size_check
         self.last_curated_ids: list[str] = []
         # features/red_curated_rules.feature R4: ids of the reviewed rules
         # the last RED prompt showed.
@@ -713,6 +722,8 @@ class WorkerAgent:
             parts.append(f"\n{lint}")
         if spec.refactor_scope is not None:  # features/refactor_scope_prompt.feature
             parts.append(f"\n{scope_note(spec.refactor_scope)}")
+        if self.refactor_size_check:
+            parts.append(_REFACTOR_SIZE_RULE)
         parts.append("Output only the refactored Python code.")
         return "\n".join(parts)
 
@@ -759,6 +770,8 @@ class WorkerAgent:
             "on the line before '<<<<<<< SEARCH' instead.\n"
             f"If the code needs no refactoring, output exactly {NO_REFACTOR_CHANGES} and nothing else.",
         ]
+        if self.refactor_size_check:
+            parts.append(f"{_REFACTOR_SIZE_RULE} If nothing makes it smaller, output {NO_REFACTOR_CHANGES}.")
         return "\n".join(parts)
 
     # --- context helpers ---

@@ -77,6 +77,7 @@ def test_green_changing_nothing_gives_an_empty_scope(tmp_path):
 def _worker():
     worker = WorkerAgent.__new__(WorkerAgent)
     worker.cognitive_trace = False
+    worker.refactor_size_check = False
     return worker
 
 
