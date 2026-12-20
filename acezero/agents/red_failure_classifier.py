@@ -147,6 +147,123 @@ def _first_target_line(test_source: str, test_name: str, names: set[str]) -> int
     return None
 
 
+def _test_bindings(
+    tree: ast.Module, test_function: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> tuple[set[str], set[str]]:
+    """Return names bound at module level and inside the test function."""
+    module_bindings: set[str] = set()
+
+    def add_assignment_targets(target: ast.AST) -> None:
+        module_bindings.update(
+            node.id for node in ast.walk(target)
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+        )
+
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                add_assignment_targets(target)
+        elif isinstance(node, ast.AnnAssign | ast.AugAssign):
+            add_assignment_targets(node.target)
+        elif isinstance(node, ast.Import):
+            module_bindings.update(
+                alias.asname or alias.name.split(".")[0] for alias in node.names
+            )
+        elif isinstance(node, ast.ImportFrom):
+            module_bindings.update(
+                alias.asname or alias.name for alias in node.names
+                if alias.name != "*"
+            )
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            module_bindings.add(node.name)
+
+    function_bindings = {
+        node.id for node in ast.walk(test_function)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+    }
+    function_bindings.update(
+        node.arg for node in ast.walk(test_function) if isinstance(node, ast.arg)
+    )
+    for node in ast.walk(test_function):
+        if isinstance(node, ast.alias):
+            function_bindings.add(node.asname or node.name.split(".")[0])
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            function_bindings.add(node.name)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            function_bindings.add(node.name)
+
+    return module_bindings, function_bindings
+
+
+def _undefined_test_name_verdict(
+    section: str, test_name: str, test_file: str, test_source: str,
+    target_file: str, target_source: str,
+) -> RedVerdict | None:
+    """Classify an unbound name read by the new test itself."""
+    first = _FIRST_E_LINE.search(section)
+    raised = _RAISED.match(first.group()) if first else None
+    if raised is None or raised["type"] != "NameError":
+        return None
+    name_error = re.fullmatch(
+        r"\s*name ['\"](?P<name>\w+)['\"] is not defined",
+        raised["message"] or "",
+    )
+    if name_error is None:
+        return None
+
+    frames = list(_FRAME.finditer(section))
+    if not frames or PurePath(frames[-1]["file"]).name != PurePath(test_file).name:
+        return None
+
+    try:
+        tree = ast.parse(test_source)
+    except SyntaxError:
+        return None
+    if any(
+        isinstance(node, ast.ImportFrom)
+        and any(alias.name == "*" for alias in node.names)
+        for node in ast.walk(tree)
+    ):
+        return None
+
+    test_function = next(
+        (
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+            and node.name == test_name
+        ),
+        None,
+    )
+    if test_function is None:
+        return None
+
+    name = name_error["name"]
+    reads_name = any(
+        isinstance(node, ast.Name)
+        and node.id == name
+        and isinstance(node.ctx, ast.Load)
+        for node in ast.walk(test_function)
+    )
+    if not reads_name:
+        return None
+
+    module_bindings, function_bindings = _test_bindings(tree, test_function)
+    if name in module_bindings or name in function_bindings:
+        return None
+
+    target_names = _target_names(target_file, target_source, test_source)
+    if _first_target_line(test_source, test_name, target_names) is None:
+        return None
+
+    return _invalid(
+        "NameError in {test}: the test reads {name}, which the test file never "
+        "defines or imports, and no star import could supply it; define {name} "
+        "in the test file or import it",
+        test=test_name,
+        name=name,
+    )
+
+
 def _frame_verdict(
     section: str, test_name: str, target_source: str,
     test_file: str, target_file: str, test_source: str,
@@ -222,6 +339,13 @@ def classify_red_failure(
         )
     ):
         return _VALID
+
+    if section is not None and test_file:
+        undefined_name = _undefined_test_name_verdict(
+            section, test_name, test_file, test_source, target_file, target_source,
+        )
+        if undefined_name is not None:
+            return undefined_name
 
     defect = _defect_verdict(text, test_name, target_source)
     if defect is not None:

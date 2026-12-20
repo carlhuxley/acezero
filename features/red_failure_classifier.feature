@@ -43,6 +43,33 @@
 #   "test setup failed before reaching the target: 1 validation error for DeltaBullet"
 # Import as `from acezero.agents.red_failure_classifier import RedVerdict, classify_red_failure`.
 
+#
+# Fifth change (2026-12-19, ACEZero #1), described at the end of the file:
+#   [R1] When test_source parses, and the new test's section's error line
+#        is "NameError: name '<name>' is not defined", and the last
+#        --tb=short frame of the section is in test_file, and <name> is
+#        bound neither at the top level of test_source (an assignment,
+#        an import, a def or a class) nor anywhere inside the new test's
+#        own function (an assignment, a parameter, a for, with, except or
+#        comprehension target, a nested def or import), and the new test's
+#        own function reads <name> and refers to the target (the frame
+#        check's reference: the target's module name, its top-level
+#        definitions, or a name the test imports from it), and test_source
+#        has no star import (`from ... import *`), the verdict is invalid
+#        with the reason
+#          "NameError in <test>: the test reads <name>, which the test file
+#          never defines or imports, and no star import could supply it;
+#          define <name> in the test file or import it"
+#        This check runs after the target-frame check of the fourth
+#        change and before the construction rules.
+#   [R2] With a star import in test_source the NameError is left to the
+#        other rules, as before: a star import from the target is how a
+#        first cycle reaches a function GREEN hasn't written yet, so
+#        NameError for it is a valid RED. Likewise when test_source is ""
+#        or doesn't parse. A name read only in a fixture or helper, and a
+#        test that never refers to the target, stay with the frame check,
+#        which already decides those (tests/test_red_frame_classifier.py).
+
 Feature: Classify whether a RED failure is a valid missing-behavior failure
   As the TDD cycle runner
   I want to tell a test that fails because the behavior is missing from one that fails building its own fixtures
@@ -280,3 +307,81 @@ Feature: Classify whether a RED failure is a valid missing-behavior failure
       """
     When classify_red_failure(output, "test_widget_build", "from acezero.cli.project_results import ModuleOutcome\n", test_file="test_widget.py", target_file="iterative_module_build.py", test_source="") is called
     Then the verdict's valid is false
+
+  # --- fifth change (2026-12-19), ACEZero #1: a test that reads a name
+  # nothing defines. Building refactor_scope_prompt, the spec bound OTHERS
+  # and NO_MODULE as constants of the test file; RED used both without
+  # defining them, and the test imported only scope_note from the target.
+  # It failed with
+  #   E   NameError: name 'OTHERS' is not defined
+  # and was accepted as a red failure, because the failing line names the
+  # target (scope_note). Nothing GREEN writes in the target can reach a
+  # name the test neither binds nor star-imports, so GREEN passed by
+  # assigning builtins.OTHERS and builtins.NO_MODULE in the target.
+  # focused_view did the same with SOURCE.
+  #
+  # Rules [R1] and [R2] are stated in the header.
+  # Change only acezero/agents/red_failure_classifier.py.
+
+  @rule-R1
+  Scenario: A name the test reads but never defines or imports is invalid
+    Given output:
+      """
+      ___________________________ test_note_names_others ___________________________
+      tests/test_refactor_scope.py:5: in test_note_names_others
+          assert OTHERS in scope_note(["a"], ["b"])
+      E   NameError: name 'OTHERS' is not defined
+      """
+    When classify_red_failure(output, "test_note_names_others", "def scope_note(units, others):\n    return ''\n", test_file="test_refactor_scope.py", target_file="refactor_scope.py", test_source="from acezero.utils.refactor_scope import scope_note\n\n\ndef test_note_names_others():\n    assert OTHERS in scope_note(['a'], ['b'])\n") is called
+    Then the verdict's valid is false
+    And the verdict's reason is "NameError in test_note_names_others: the test reads OTHERS, which the test file never defines or imports, and no star import could supply it; define OTHERS in the test file or import it"
+
+  @rule-R1
+  Scenario: A name bound only inside another test is not bound for this one
+    Given output:
+      """
+      ___________________________ test_b ___________________________
+      tests/test_refactor_scope.py:9: in test_b
+          assert scope_note([], []) == SOURCE
+      E   NameError: name 'SOURCE' is not defined
+      """
+    When classify_red_failure(output, "test_b", "def scope_note(units, others):\n    return ''\n", test_file="test_refactor_scope.py", target_file="refactor_scope.py", test_source="from acezero.utils.refactor_scope import scope_note\n\n\ndef test_a():\n    SOURCE = 'x'\n    assert SOURCE\n\n\ndef test_b():\n    assert scope_note([], []) == SOURCE\n") is called
+    Then the verdict's valid is false
+    And the verdict's reason contains "the test reads SOURCE"
+
+  @rule-R1
+  Scenario: A name the test binds at the top level or in its own function is not this defect
+    Given output:
+      """
+      ___________________________ test_note ___________________________
+      tests/test_refactor_scope.py:9: in test_note
+          assert scope_note(units, OTHERS) == ""
+      E   NameError: name 'OTHERS' is not defined
+      """
+    When classify_red_failure(output, "test_note", "", test_file="test_refactor_scope.py", target_file="refactor_scope.py", test_source="from acezero.utils.refactor_scope import scope_note\n\nOTHERS = ['b']\n\n\ndef test_note():\n    units = ['a']\n    assert scope_note(units, OTHERS) == ''\n") is called
+    Then the verdict's valid is true
+
+  @rule-R2
+  Scenario: With a star import a NameError stays a valid RED
+    Given output:
+      """
+      ___________________________ test_decide ___________________________
+      tests/test_policy.py:4: in test_decide
+          assert decide(None) == "DENY"
+      E   NameError: name 'decide' is not defined
+      """
+    When classify_red_failure(output, "test_decide", "", test_file="test_policy.py", target_file="policy.py", test_source="from policy import *\n\n\ndef test_decide():\n    assert decide(None) == 'DENY'\n") is called
+    Then the verdict's valid is true
+    And the verdict's reason is ""
+
+  @rule-R2
+  Scenario: Without test_source a NameError stays a valid RED
+    Given output:
+      """
+      ___________________________ test_note_names_others ___________________________
+      tests/test_refactor_scope.py:5: in test_note_names_others
+          assert OTHERS in scope_note(["a"], ["b"])
+      E   NameError: name 'OTHERS' is not defined
+      """
+    When classify_red_failure(output, "test_note_names_others", "def scope_note(units, others):\n    return ''\n", test_file="test_refactor_scope.py", target_file="refactor_scope.py", test_source="") is called
+    Then the verdict's valid is true

@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2025 Carl Huxley
 # SPDX-License-Identifier: Apache-2.0
 
+import pytest
+
 from acezero.agents.red_failure_classifier import RedVerdict, classify_red_failure
 
 
@@ -446,3 +448,187 @@ def test_red_verdict_rejects_constructor_error_in_collaborator_module_frame():
     )
 
     assert verdict.valid is False
+
+
+def test_red_verdict_keeps_name_error_valid_when_test_source_has_a_star_import():
+    output = (
+        "___________________________ test_apply_policy ___________________________\n"
+        "tests/test_policy_rules.py:6: in test_apply_policy\n"
+        "    assert apply_policy(None) == 'DENY'\n"
+        "E   NameError: name 'apply_policy' is not defined\n"
+    )
+    test_source = (
+        "from policy_rules import *\n\n"
+        "def test_apply_policy():\n"
+        "    assert apply_policy(None) == 'DENY'\n"
+    )
+
+    verdict = classify_red_failure(
+        output,
+        "test_apply_policy",
+        "",
+        test_file="test_policy_rules.py",
+        target_file="policy_rules.py",
+        test_source=test_source,
+    )
+
+    assert verdict.valid is True
+    assert verdict.reason == ""
+
+
+def test_red_verdict_rejects_name_error_for_undefined_test_global_others():
+    output = (
+        "___________________________ test_note_names_others ___________________________\n"
+        "tests/test_refactor_scope.py:5: in test_note_names_others\n"
+        "    assert OTHERS in scope_note([\"a\"], [\"b\"])\n"
+        "E   NameError: name 'OTHERS' is not defined\n"
+    )
+    verdict = classify_red_failure(
+        output,
+        "test_note_names_others",
+        "def scope_note(units, others):\n    return ''\n",
+        test_file="test_refactor_scope.py",
+        target_file="refactor_scope.py",
+        test_source=(
+            "from acezero.utils.refactor_scope import scope_note\n\n"
+            "\n"
+            "def test_note_names_others():\n"
+            "    assert OTHERS in scope_note(['a'], ['b'])\n"
+        ),
+    )
+
+    assert verdict.valid is False
+    assert verdict.reason == (
+        "NameError in test_note_names_others: the test reads OTHERS, which the test file "
+        "never defines or imports, and no star import could supply it; define OTHERS in "
+        "the test file or import it"
+    )
+
+
+def test_red_verdict_rejects_source_bound_only_in_another_test():
+    output = (
+        "___________________________ test_b ___________________________\n"
+        "tests/test_refactor_scope.py:9: in test_b\n"
+        "    assert scope_note([], []) == SOURCE\n"
+        "E   NameError: name 'SOURCE' is not defined\n"
+    )
+    verdict = classify_red_failure(
+        output,
+        "test_b",
+        "def scope_note(units, others):\n    return ''\n",
+        test_file="test_refactor_scope.py",
+        target_file="refactor_scope.py",
+        test_source=(
+            "from acezero.utils.refactor_scope import scope_note\n\n"
+            "def test_a():\n"
+            "    SOURCE = 'x'\n"
+            "    assert SOURCE\n\n"
+            "def test_b():\n"
+            "    assert scope_note([], []) == SOURCE\n"
+        ),
+    )
+
+    assert verdict.valid is False
+    assert "the test reads SOURCE" in verdict.reason
+
+
+def test_red_verdict_accepts_name_error_when_name_is_bound_at_test_module_scope():
+    output = (
+        "___________________________ test_note ___________________________\n"
+        "tests/test_refactor_scope.py:9: in test_note\n"
+        "    assert scope_note(units, OTHERS) == \"\"\n"
+        "E   NameError: name 'OTHERS' is not defined\n"
+    )
+    test_source = (
+        "from acezero.utils.refactor_scope import scope_note\n\n"
+        "OTHERS = ['b']\n\n"
+        "\n"
+        "def test_note():\n"
+        "    units = ['a']\n"
+        "    assert scope_note(units, OTHERS) == ''\n"
+    )
+
+    verdict = classify_red_failure(
+        output,
+        "test_note",
+        "",
+        test_file="test_refactor_scope.py",
+        target_file="refactor_scope.py",
+        test_source=test_source,
+    )
+
+    assert verdict.valid is True
+    assert verdict.reason == ""
+
+
+def test_red_verdict_keeps_decide_name_error_valid_with_policy_star_import():
+    output = (
+        "___________________________ test_decide ___________________________\n"
+        "tests/test_policy.py:4: in test_decide\n"
+        "    assert decide(None) == \"DENY\"\n"
+        "E   NameError: name 'decide' is not defined\n"
+    )
+    test_source = (
+        "from policy import *\n\n"
+        "\n"
+        "def test_decide():\n"
+        "    assert decide(None) == 'DENY'\n"
+    )
+
+    verdict = classify_red_failure(
+        output,
+        "test_decide",
+        "",
+        test_file="test_policy.py",
+        target_file="policy.py",
+        test_source=test_source,
+    )
+
+    assert verdict.valid is True
+    assert verdict.reason == ""
+
+
+def test_red_verdict_keeps_name_error_valid_with_explicitly_empty_test_source():
+    output = (
+        "___________________________ test_note_names_others ___________________________\n"
+        "tests/test_refactor_scope.py:5: in test_note_names_others\n"
+        "    assert OTHERS in scope_note([\"a\"], [\"b\"])\n"
+        "E   NameError: name 'OTHERS' is not defined\n"
+    )
+
+    verdict = classify_red_failure(
+        output,
+        "test_note_names_others",
+        "def scope_note(units, others):\n    return ''\n",
+        test_file="test_refactor_scope.py",
+        target_file="refactor_scope.py",
+        test_source="",
+    )
+
+    assert verdict.valid is True
+
+
+@pytest.mark.parametrize(
+    ("name", "test_source"),
+    [
+        ("os", "import os.path\n\n\ndef test_x():\n    assert os.sep\n"),
+        ("np", "import numpy as np\n\n\ndef test_x():\n    assert np\n"),
+        ("alias", "from m import thing as alias\n\n\ndef test_x():\n    assert alias\n"),
+        ("json", "def test_x():\n    import json\n    assert json\n"),
+        ("dumps", "def test_x():\n    from json import dumps as dumps\n    assert dumps\n"),
+        ("tmp_path", "def test_x(tmp_path):\n    assert tmp_path\n"),
+        ("exc", "def test_x():\n    try:\n        pass\n    except ValueError as exc:\n        assert exc\n"),
+        ("item", "def test_x():\n    assert all(item for item in [1])\n"),
+    ],
+)
+def test_red_verdict_counts_imports_parameters_and_targets_as_bound(name, test_source):
+    output = (
+        "___ test_x ___\n"
+        "tests/test_m.py:5: in test_x\n"
+        f"    assert {name}\n"
+        f"E   NameError: name '{name}' is not defined\n"
+    )
+    verdict = classify_red_failure(
+        output, "test_x", "", test_file="test_m.py", target_file="m.py", test_source=test_source,
+    )
+    assert verdict == RedVerdict(valid=True, reason="")
