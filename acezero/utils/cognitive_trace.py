@@ -40,6 +40,11 @@ _LIST_ITEMS = {
 FORBIDDEN_MARKUP_ERROR = "trace must not contain '<!'"
 MALFORMED_PREFIX = "malformed trace: "
 
+# The trace's own element names, never escaped as text (R10).
+_TRACE_ELEMENTS = frozenset(
+    {TRACE_TAG, *SECTIONS, *(item for items in SECTIONS.values() for item in items)}
+)
+_UNACKNOWLEDGED = re.compile(r"curated rule \S+ not acknowledged")
 _OPEN_TAG = re.compile(rf"<{TRACE_TAG}(?=[\s>])[^>]*>")
 _CLOSE_TAG = re.compile(rf"</{TRACE_TAG}\s*>")
 
@@ -91,6 +96,39 @@ def _text(element):
     return "".join(element.itertext()).strip()
 
 
+def _escape_unpaired_tag(match, trace):
+    """Preserve paired unknown tags; escape unknown tags without a counterpart."""
+    closing, name = match.groups()
+    if name in _TRACE_ELEMENTS:
+        return match.group()
+    if closing:
+        counterpart = rf"<{re.escape(name)}(?=[\s/>])"
+    else:
+        counterpart = rf"</{re.escape(name)}(?=[\s>])"
+    if re.search(counterpart, trace):
+        return match.group()
+    return "&lt;" + match.group()[1:]
+
+
+def _escape_trace_text(trace):
+    """Escape plain-text ampersands and less-than signs while preserving XML markup."""
+    trace = re.sub(
+        r"&(?![A-Za-z_:][A-Za-z0-9_.:-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)",
+        "&amp;",
+        trace,
+    )
+    trace = re.sub(
+        r"<(/?)([A-Za-z][A-Za-z0-9_.:-]*)(?=[\s/>])[^>]*>",
+        lambda match: _escape_unpaired_tag(match, trace),
+        trace,
+    )
+    return re.sub(
+        r"<(?!/?[A-Za-z][A-Za-z0-9_.:-]*(?=[\s/>]|$))",
+        "&lt;",
+        trace,
+    )
+
+
 def parse_trace(trace):
     """Parse a trace block into its fields and structural errors.
 
@@ -102,6 +140,7 @@ def parse_trace(trace):
     """
     if "<!" in trace:
         return _empty_trace([FORBIDDEN_MARKUP_ERROR])
+    trace = _escape_trace_text(trace)
     try:
         root = ET.fromstring(trace)
     except ET.ParseError as exc:
@@ -259,15 +298,18 @@ def check_reply(reply, *, curated_ids, callers=(), spec_rule_ids=()):
     """split_reply, then parse_trace and validate_trace when a trace was
     found. ok is True exactly when errors is []."""
     split = split_reply(reply)
-    if split["errors"]:
-        return {
-            "ok": False,
-            "errors": split["errors"],
-            "trace": None,
-            "code_reply": split["code_reply"],
-        }
-    parsed = parse_trace(split["trace"])
-    errors = validate_trace(
+    parsed = None if split["errors"] else parse_trace(split["trace"])
+    found = split["errors"] or validate_trace(
         parsed, curated_ids=curated_ids, callers=callers, spec_rule_ids=spec_rule_ids,
     )
-    return {"ok": not errors, "errors": errors, "trace": parsed, "code_reply": split["code_reply"]}
+    # features/cognitive_trace.feature R11: an unacknowledged curated rule
+    # is a warning, not a reason to reject the reply.
+    warnings = [problem for problem in found if _UNACKNOWLEDGED.fullmatch(problem)]
+    errors = [problem for problem in found if problem not in warnings]
+    return {
+        "ok": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "trace": parsed,
+        "code_reply": split["code_reply"],
+    }

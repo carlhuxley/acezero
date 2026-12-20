@@ -194,16 +194,19 @@ def test_a_reply_without_a_trace_is_rejected_before_anything_is_pulsed(tmp_path)
     assert not (tmp_path / "src" / "add.py").exists()
 
 
-def test_every_curated_id_served_must_be_acknowledged(tmp_path, manager):
+def test_an_unacknowledged_curated_rule_passes_and_is_the_trace_gates_detail(tmp_path, manager):
     curated = _curate(manager, "Never branch on a literal copied from a test.")
     reply = f"{_trace()}\n{_FENCE}"
     pod, orchestrator = _pod(tmp_path, ScriptedClient(reply, reply), pm=manager)
 
     result = pod.run_green(_spec(tmp_path))
 
-    assert result.error == f"TRACE_INVALID: curated rule {curated} not acknowledged"
-    assert result.retrieved_bullet_ids == [curated]
-    orchestrator.pulse.assert_not_called()
+    assert result.passed is True
+    trace_gate = next(gate for gate in pod.last_gates if gate["gate"] == "trace")
+    assert trace_gate == {
+        "gate": "trace", "passed": True, "detail": f"curated rule {curated} not acknowledged",
+    }
+    orchestrator.pulse.assert_called_once()
 
 
 def test_all_errors_are_joined_into_the_failure(tmp_path):

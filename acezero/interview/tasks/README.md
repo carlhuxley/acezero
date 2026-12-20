@@ -58,3 +58,5 @@ profiles from an older version. Raise it whenever a change to ACE's
 prompts, a task or a check can change a score, and re-interview the
 models you route with. Version 2 (2026-12-19) followed the REFACTOR scope
 note, which turned refactor_scope from 0 of 12 runs in scope to 12 of 12.
+Version 3 (2026-12-20) followed the lenient trace gate (#38): prose with
+"<" or "&" parses, and unacknowledged curated rules are warnings.

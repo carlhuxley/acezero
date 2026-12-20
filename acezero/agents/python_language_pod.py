@@ -866,7 +866,9 @@ class PythonLanguagePod:
                 error=error,
                 retrieved_bullet_ids=list(self._worker.last_retrieved_bullet_ids),
             )
-        self._record_gate("trace", True)
+        # features/cognitive_trace.feature R11: unacknowledged curated rules
+        # pass, and show as the gate's detail.
+        self._record_gate("trace", True, "; ".join(checked["warnings"]))
         return split_reply(reply)["trace"], None
 
     def run_refactor(self, spec: PodSpec) -> PhaseResult:

@@ -102,7 +102,9 @@ def test_trace_precedence():
 
     for reply, expected in replies_and_errors:
         result = check_reply(reply, curated_ids=CURATED)
-        assert result == {"ok": False, "errors": expected, "trace": None, "code_reply": reply}
+        assert result == {
+            "ok": False, "errors": expected, "warnings": [], "trace": None, "code_reply": reply,
+        }
 
 
 def test_gap_analysis():
@@ -393,6 +395,7 @@ def test_check_reply_refuses_two_trace_blocks():
     assert check_reply(reply, curated_ids=CURATED) == {
         "ok": False,
         "errors": ["more than one <cognitive_trace> block"],
+        "warnings": [],
         "trace": None,
         "code_reply": reply,
     }
@@ -534,3 +537,67 @@ def test_check_reply_validates_callers_when_supplied():
 def test_curated_ids_none_does_not_skip_the_acknowledgment_check():
     with pytest.raises(TypeError):
         validate_trace(parse_trace(COMPLETE_TRACE), curated_ids=None)
+
+
+def test_parse_gap_with_comparisons_and_ampersands_as_text():
+    trace = edited(
+        GAP,
+        "    <gap>a < b && c <= 5, x<3, &lt; stays one character</gap>\n",
+    )
+
+    parsed = parse_trace(trace)
+
+    assert parsed["errors"] == []
+    assert parsed["gaps"] == ["a < b && c <= 5, x<3, < stays one character"]
+
+
+def test_parse_edge_cases_with_unpaired_and_paired_unknown_tags():
+    unpaired = parse_trace(edited(EDGE_CASE, "    <edge_case>returns List<int> for a<b</edge_case>\n"))
+    paired = parse_trace(edited(EDGE_CASE, "    <edge_case>an <b>empty</b> list</edge_case>\n"))
+
+    assert unpaired["errors"] == []
+    assert unpaired["edge_cases"] == ["returns List<int> for a<b"]
+    assert paired["errors"] == ["unexpected element <b>"]
+
+
+def test_parse_trace_rejects_two_malformed_gap_closings():
+    traces = [
+        edited("  </gaps>\n", ""),
+        edited("</gap>", "<gap>"),
+    ]
+
+    for trace in traces:
+        errors = parse_trace(trace)["errors"]
+        assert len(errors) == 1
+        assert errors[0].startswith("malformed trace: ")
+
+
+def test_missing_trace_code_fence_returns_empty_warnings():
+    result = check_reply('```python\nprint("ok")\n```\n', curated_ids=["ctx-02672"])
+
+    assert result["ok"] is False
+    assert result["errors"] == ["missing <cognitive_trace> block"]
+    assert result["warnings"] == []
+
+
+def test_unacknowledged_curated_rules_are_warnings_and_the_reply_is_accepted():
+    result = check_reply(COMPLETE_REPLY, curated_ids=["ctx-02672", "ctx-02673", "ctx-02674"])
+
+    assert result["ok"] is True
+    assert result["errors"] == []
+    assert result["warnings"] == [
+        "curated rule ctx-02673 not acknowledged",
+        "curated rule ctx-02674 not acknowledged",
+    ]
+    assert check_reply(COMPLETE_REPLY, curated_ids=["ctx-02672"])["warnings"] == []
+
+
+def test_an_unknown_rule_and_a_missing_section_still_reject_beside_the_warnings():
+    reply = COMPLETE_REPLY.replace(EDGE_CASE, "")
+
+    result = check_reply(reply, curated_ids=["ctx-02673"])
+
+    assert result["ok"] is False
+    assert result["errors"] == ["unknown rule ctx-02672", "no edge cases"]
+    assert result["warnings"] == ["curated rule ctx-02673 not acknowledged"]
+
