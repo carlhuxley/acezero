@@ -284,14 +284,14 @@ class PythonLanguagePod:
         that line first, so a module or an alias the spec chose is imported
         the way the spec says, not as a same-named sibling function."""
         module_name = spec.module_import_path or spec.implementation_file.stem
-        impl = spec.implementation_file
+        implementation = spec.implementation_file
         code = add_spec_imports(code, spec_imports(spec.gherkin_context or ""))
+
+        module_source = implementation.read_text() if implementation.exists() else ""
+        sibling_modules = _sibling_modules(self._sibling_files(spec))
+        importable_modules = frozenset(sys.stdlib_module_names) | {"pytest"}
         code = add_missing_imports(
-            code,
-            module_name,
-            impl.read_text() if impl.exists() else "",
-            _sibling_modules(self._sibling_files(spec)),
-            frozenset(sys.stdlib_module_names),
+            code, module_name, module_source, sibling_modules, importable_modules,
         )
         return _ensure_test_import(code, module_name)
 
