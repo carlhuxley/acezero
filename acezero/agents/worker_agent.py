@@ -156,18 +156,29 @@ _SPEC_RULE_TEMPLATE = (
 )
 
 
-def _spec_rules_instruction(spec_rules) -> str:
-    """features/cognitive_trace_spec_rules.feature part 2: the [Rn] rules the
-    scenario is tagged with, each to state as <requirement rule="Rn">."""
+def _spec_rules_section(spec) -> str:
+    """features/green_spec_rules.feature: the [Rn] rules the scenario is
+    tagged with, for every GREEN prompt whether or not the trace is on; ""
+    when it has none."""
+    spec_rules = _scenario_spec_rules(spec)
     if not spec_rules:
         return ""
-    lines = "".join(f"[{rule['id']}] {rule['text']}\n" for rule in spec_rules)
     return (
-        "Spec rules this scenario must meet (from the spec's header; the test "
+        "\nSpec rules this scenario must meet (from the spec's header; the test "
         "gives one example of each, and the code must meet the rule, not just "
-        "the example):\n" + lines
-        + "State each as its own <requirement rule=\"ID\"> with exactly these ids: "
-        + ", ".join(rule["id"] for rule in spec_rules)
+        "the example):\n"
+        + "".join(f"[{rule['id']}] {rule['text']}\n" for rule in spec_rules)
+    )
+
+
+def _spec_rules_instruction(spec_rules) -> str:
+    """features/cognitive_trace_spec_rules.feature part 2: each tagged rule,
+    already listed by _spec_rules_section, to state as <requirement rule="Rn">."""
+    if not spec_rules:
+        return ""
+    return (
+        "State each spec rule above as its own <requirement rule=\"ID\"> with "
+        "exactly these ids: " + ", ".join(rule["id"] for rule in spec_rules)
         + ". Name no other id in a rule attribute.\n"
     )
 
@@ -515,6 +526,8 @@ class WorkerAgent:
             parts.append(f"\nModule context (AST signatures):\n{module_context}")
         if bullets:
             parts.append(self._guidance(bullets))
+        if rules := _spec_rules_section(spec):
+            parts.append(rules)
         if self.cognitive_trace:
             parts.append("Output the complete module in one ```python fence.")
             parts.append(_trace_instructions(
@@ -592,6 +605,8 @@ class WorkerAgent:
             "last line of the existing module and REPLACE it with itself plus "
             "the new code appended after."
         )
+        if rules := _spec_rules_section(spec):
+            parts.append(rules)
         if self.cognitive_trace:
             parts.append(_trace_instructions(
                 self.last_curated_ids, spec.caller_modules, _scenario_spec_rules(spec),
@@ -674,6 +689,8 @@ class WorkerAgent:
             "code appended after.\n"
             "- Do not include a '### FILE:' section for a file that needs no change."
         )
+        if rules := _spec_rules_section(spec):
+            parts.append(rules)
         if self.cognitive_trace:
             parts.append(_trace_instructions(
                 self.last_curated_ids, spec.caller_modules, _scenario_spec_rules(spec),
