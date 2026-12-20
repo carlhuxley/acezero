@@ -107,7 +107,10 @@ Feature: Slugify
 
 `ace tdd` refuses a spec with a rule that no scenario covers
 (`--allow-uncovered-rules` overrides it), and gives GREEN the text of the
-rules each scenario is tagged with. Two things to watch:
+rules each scenario is tagged with, so the code is written to the rule and
+not only to the scenario's example. With `cognitive_trace: true`, GREEN
+must also restate each of those rules, by id, before its code. Two things
+to watch:
 
 - Rule ids are `R` followed by digits only. `[R6a]` and `@rule-R6a` are
   silently ignored.
