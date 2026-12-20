@@ -792,11 +792,13 @@ def test_guard_cache_write_failure_preserves_valid_cache_and_meets_source_contra
         isinstance(node, ast.Import) and any(alias.name == "os" for alias in node.names)
         for node in tree.body
     )
+    # commit_to_disk is shared by every pod, in language_pod.py.
+    shared_source = source_path.with_name("language_pod.py").read_text()
     commit = next(
-        node for node in tree.body
+        node for node in ast.parse(shared_source).body
         if isinstance(node, ast.FunctionDef) and node.name == "commit_to_disk"
     )
-    commit_source = ast.get_source_segment(source, commit)
+    commit_source = ast.get_source_segment(shared_source, commit)
     assert 'os.replace(tmp, dst)' in commit_source
     assert 'tmp = dst.with_suffix(".tmp")' in commit_source
 

@@ -196,7 +196,7 @@ def test_red_pulses_empty_crate_root_when_implementation_is_absent(tmp_path):
         "add_test.rs": test_code,
         "add.rs": "",
     }
-    assert spec.test_file.read_text() == test_code
+    assert spec.test_file.read_text() == test_code + "\n"
     assert result is pulse_result
     assert result.passed is False
     assert not spec.implementation_file.exists()
@@ -578,7 +578,7 @@ def test_green_pulses_add_test_with_extracted_code_and_commits_passing_implement
         "add_test.rs": test_code,
         "add.rs": implementation_code,
     }
-    assert (tmp_path / "add.rs").read_text() == implementation_code
+    assert (tmp_path / "add.rs").read_text() == implementation_code + "\n"
     assert result.passed is True
     assert result.retrieved_bullet_ids == []
     assert generate.call_count == 1

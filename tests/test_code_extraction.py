@@ -89,3 +89,20 @@ class TestExtractCode:
         )
         result = extract_code(content)
         assert result == "async def f():\n    return 1"
+
+
+def test_an_unfenced_whole_module_keeps_its_docstring_and_constants():
+    module = '"""Clamp values."""\nLIMIT = 10\n\n\ndef clamp(x):\n    return min(x, LIMIT)'
+
+    assert extract_code(module + "\n") == module
+
+
+def test_an_unfenced_reply_opening_with_prose_still_drops_the_prose():
+    assert extract_code("Here is the code.\ndef f():\n    return 1\n") == "def f():\n    return 1"
+
+
+def test_every_python_path_shares_one_extractor():
+    from acezero.agents import simulation_pod, worker_agent
+
+    assert worker_agent._extract_code is extract_code
+    assert simulation_pod._extract_code is extract_code

@@ -24,12 +24,10 @@ existing worker abstraction for controller-script generation.
 import dataclasses
 import json
 import logging
-import os
-import re
 from pathlib import Path
 
 from acezero.agents.import_filter import ForbiddenImportError, ImportFilter
-from acezero.agents.language_pod import PhaseResult, PodSpec, TokenUsage
+from acezero.agents.language_pod import PhaseResult, PodSpec, TokenUsage, commit_to_disk
 from acezero.agents.simulation_invariants import MetricBound, extract_invariants
 from acezero.agents.simulation_oracle import (
     SECURITY_GATE_PREFIX,
@@ -39,6 +37,7 @@ from acezero.agents.simulation_oracle import (
 from acezero.agents.simulation_runner import SimulationTelemetry, summarize_telemetry
 from acezero.agents.simulation_scenario import SimulationScenario
 from acezero.agents.usage_meter import UsageMeter
+from acezero.utils.code_extraction import extract_code as _extract_code
 
 logger = logging.getLogger(__name__)
 
@@ -52,13 +51,6 @@ _BULLET_SECTIONS = ("strategies_and_hard_rules", "domain_knowledge", "troublesho
 # The "implementation" is always a Python controller script verified by a
 # PyBullet oracle, not a CLI test runner (see module docstring).
 _TECH_STACK = {"language": "python", "testing": "pybullet-oracle"}
-
-
-def commit_to_disk(code: str, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_suffix(".tmp")
-    tmp.write_text(code, encoding="utf-8")
-    os.replace(tmp, dst)
 
 
 class SimulationPod:
@@ -378,18 +370,8 @@ def _sanitize_error(exc: Exception) -> str:
     return f"...{message[-_MAX_ERROR_LEN:]}"
 
 
-_PY_CODE_START = re.compile(r"^(import\s|from\s|def\s|class\s)", re.MULTILINE)
 
 
-def _extract_code(content: str) -> str:
-    # Closing fence = a line of its own; code may hold ``` in a string.
-    match = re.search(r"```(?:python)?\n(.*?)^[ \t]*```[ \t]*$", content, re.DOTALL | re.MULTILINE)
-    if match:
-        return match.group(1).strip()
-    code_match = _PY_CODE_START.search(content)
-    if code_match:
-        return content[code_match.start():].strip()
-    return content.strip()
 
 
 def _invariants_to_json(invariants: list[MetricBound]) -> str:

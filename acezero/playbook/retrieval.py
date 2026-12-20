@@ -7,10 +7,9 @@ Based on PRD Section 4.3: Fine-Grained Retrieval
 """
 import logging
 
-import numpy as np
-
 from acezero.config.settings import settings
 from acezero.storage.schemas import Bullet
+from acezero.utils.similarity import cosine_similarity
 
 logger = logging.getLogger(__name__)
 
@@ -302,19 +301,7 @@ class BulletRetriever:
 
         return total_score
 
-    @staticmethod
-    def _cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
-        """Calculate cosine similarity between two vectors."""
-        v1 = np.array(vec1)
-        v2 = np.array(vec2)
-
-        norm1 = np.linalg.norm(v1)
-        norm2 = np.linalg.norm(v2)
-
-        if norm1 == 0 or norm2 == 0:
-            return 0.0
-
-        return float(np.dot(v1, v2) / (norm1 * norm2))
+    _cosine_similarity = staticmethod(cosine_similarity)
 
     @staticmethod
     def _keyword_match(query: str, content: str) -> float:

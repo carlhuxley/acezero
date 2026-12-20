@@ -16,11 +16,16 @@ formatted_files and committed directly, since gofmt is semantics-preserving
 by construction (it never needs re-verification against go vet/test).
 """
 import logging
-import os
 import re
 from pathlib import Path
 
-from acezero.agents.language_pod import PhaseResult, PodSpec, TokenUsage
+from acezero.agents.language_pod import (
+    PhaseResult,
+    PodSpec,
+    TokenUsage,
+    commit_to_disk,
+    is_security_failure,
+)
 from acezero.agents.podman_orchestrator import PodmanOrchestrator, SecurityBreachError
 from acezero.agents.usage_meter import UsageMeter
 from acezero.utils.patcher import apply_multi_file_patch
@@ -41,13 +46,6 @@ _TECH_STACK = {"language": "go", "testing": "go-test"}
 # generated files must agree on one package name regardless of what the LLM
 # would otherwise guess.
 _PACKAGE_NAME = "pulse"
-
-
-def commit_to_disk(code: str, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_suffix(".tmp")
-    tmp.write_text(code, encoding="utf-8")
-    os.replace(tmp, dst)
 
 
 class GoLanguagePod:
@@ -119,7 +117,7 @@ class GoLanguagePod:
             self._record_usage(spec.cycle_number)
             return PhaseResult(passed=False, output="", error=f"SecurityBreach: {exc}")
 
-        if not _is_security_failure(result):
+        if not is_security_failure(result):
             commit_to_disk(test_code, spec.test_file)
         self._record_usage(spec.cycle_number)
         return result
@@ -400,10 +398,6 @@ class GoLanguagePod:
 
     def _record_usage(self, cycle_number: int) -> None:
         self._usage.record(cycle_number)
-
-
-def _is_security_failure(result: PhaseResult) -> bool:
-    return result.error is not None and result.error.startswith("Security gate:")
 
 
 _GO_CODE_START = re.compile(r"^(package\s|import\s|func\s|type\s|var\s|const\s)", re.MULTILINE)

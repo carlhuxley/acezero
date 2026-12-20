@@ -17,7 +17,6 @@ from __future__ import annotations
 import ast
 import json
 import logging
-import math
 import re
 import time
 from dataclasses import dataclass, field
@@ -29,6 +28,7 @@ from acezero.audit.local_client import LocalAuditClient
 from acezero.audit.schemas import AuditEventType
 from acezero.contracts.module_contract_schema import ContractDocument
 from acezero.utils.llm_client import LLMClient
+from acezero.utils.similarity import cosine_similarity
 from acezero.utils.topo import DependencyError, topo_order
 
 logger = logging.getLogger(__name__)
@@ -248,16 +248,6 @@ Break it into modules with build-order dependencies."""
 _REPO_MAP_HEADING = "Existing code in this repository (structure only, bodies elided):"
 
 
-def _cosine_similarity(left: list[float], right: list[float]) -> float:
-    """Return the cosine similarity of two vectors, or zero if either is zero."""
-    dot = sum(a * b for a, b in zip(left, right, strict=True))
-    left_norm = math.sqrt(sum(a * a for a in left))
-    right_norm = math.sqrt(sum(b * b for b in right))
-    if not left_norm or not right_norm:
-        return 0.0
-    return dot / (left_norm * right_norm)
-
-
 def _default_embed(text: str) -> list[float]:
     from acezero.utils.embedding import get_embedding_service
 
@@ -279,7 +269,7 @@ def _rank_repo_files(paths: list[Path], spec: str, embed, project_root: Path) ->
     spec_vector = embed(spec)
     ranked = []
     for path in paths:
-        score = _cosine_similarity(spec_vector, embed(_ranking_text(path, project_root)))
+        score = cosine_similarity(spec_vector, embed(_ranking_text(path, project_root)))
         ranked.append((score, path))
     return [
         path
