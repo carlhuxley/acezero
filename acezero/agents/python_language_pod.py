@@ -40,6 +40,7 @@ from acezero.utils.pytest_digest import failure_digest
 from acezero.utils.red_append import merge_red_reply
 from acezero.utils.red_guard import check_red, red_rejection
 from acezero.utils.refactor_scope import changed_units, out_of_scope_changes
+from acezero.utils.refactor_size import refactor_growth
 from acezero.utils.rule_coverage import scenario_spec_rules
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,7 @@ class PythonLanguagePod:
         lint_docstrings: bool = False,
         mutation_advice: bool = False,
         mutation_limit: int = 10,
+        refactor_size_check: bool = False,
         src_dir: Path | None = None,
         import_allow: Iterable[str] = (),
         source_packages: Iterable[Path] = (),
@@ -104,6 +106,8 @@ class PythonLanguagePod:
         )
         self._lint_in_cycle = lint_in_cycle
         self._lint_docstrings = lint_docstrings
+        # features/refactor_size.feature R4: off unless asked; the config turns it on.
+        self._refactor_size_check = refactor_size_check
         self._docstring_baselines: dict[str, str | None] = {}
         # features/mutation_advice.feature (glue): off unless configured;
         # survivors collect here for the end-of-build report.
@@ -966,6 +970,15 @@ class PythonLanguagePod:
             self._record_gate("refactor scope", not outside, detail)
             if outside:
                 return self._refactor_skipped(spec, detail)
+
+        if self._refactor_size_check:  # features/refactor_size.feature R3
+            growth = refactor_growth(current_code, refactored_code)
+            if growth is not None:
+                before, after = growth
+                detail = f"made the code bigger: {before} to {after} code nodes"
+                self._record_gate("refactor size", False, detail)
+                return self._refactor_skipped(spec, detail)
+            self._record_gate("refactor size", True)
 
         files = self._sibling_files(spec)
         files.update(self._guard_tests(spec))

@@ -386,6 +386,7 @@ def build_agent(
         retrieval_service=retrieval_service, team_id=config.team_id,
         project_id=config.playbook_id, project_path=str(config.project_root),
         playbook_id=config.playbook_id, cognitive_trace=config.cognitive_trace,
+        refactor_size_check=config.refactor_size_check,
     )
     planner = IncrementalPlanner(
         llm_client=llm_client,
@@ -406,6 +407,7 @@ def build_agent(
         package_layout=config.sandbox_layout == "package", lint_in_cycle=config.lint_in_cycle,
         lint_docstrings=config.lint_docstrings,
         mutation_advice=config.mutation_advice, mutation_limit=config.mutation_limit,
+        refactor_size_check=config.refactor_size_check,
         src_dir=config.src_dir, import_allow=tuple(config.import_allow),
         source_packages=_source_package_dirs(config.sandbox_source_packages),
     )

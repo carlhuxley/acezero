@@ -92,6 +92,9 @@ class ProjectConfig:
     # never fails a cycle). Off by default.
     mutation_advice: bool = False
     mutation_limit: int = 10
+    # features/refactor_size.feature: drop a refactor that makes the code
+    # bigger, counted in AST nodes. On by default.
+    refactor_size_check: bool = True
     # existing files `ace tdd --edit` lets GREEN patch alongside the
     # feature's own implementation file (PodSpec.extra_target_files).
     # CLI-only, not read from .ace/config.yaml -- which files a coordinated
@@ -269,6 +272,7 @@ class ProjectConfig:
             lint_docstrings=bool(raw.get("lint_docstrings", False)),
             mutation_advice=bool(raw.get("mutation_advice", False)),
             mutation_limit=_mutation_limit(raw.get("mutation_limit", 10)),
+            refactor_size_check=bool(raw.get("refactor_size_check", True)),
             curator_mode=curator_mode,
             dream_engine=dream_engine,
             sandbox_layout=sandbox_layout,
