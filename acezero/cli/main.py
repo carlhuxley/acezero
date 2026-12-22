@@ -1030,6 +1030,8 @@ def _build_feature(
                         else ("tests pass after the lint fixes" if not reverted
                               else f"lint fixes broke the tests; reverted {len(reverted)} file(s)"),
                         changed=changed, reverted=reverted)
+            if config.rule_probes:
+                _report_rule_probes(config, handle, feature_path, events)
     except BaseException:
         handle.stop()
         events.close()
@@ -1426,6 +1428,63 @@ def cmd_report(args: argparse.Namespace) -> int:
         formatted_reports = [build_cost.format_report(report) for report in reports]
         print("\n\n".join(formatted_reports))
     return 0
+
+
+def _top_imports(source: str) -> str:
+    """The module-level import statements of `source`, one a line."""
+    import ast
+
+    tree = ast.parse(source)
+    return "".join(
+        ast.get_source_segment(source, node) + "\n"
+        for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))
+    )
+
+
+def _report_rule_probes(config, handle, feature_path: Path, events) -> None:
+    """features/rule_probes.feature (glue): one call to the configured model
+    for a probe test per spec rule, run once in the sandbox, and the rules
+    whose probe did not pass printed and kept as the "rule probes" finish
+    step. Advice only: any failure is logged, and the build is unchanged."""
+    from acezero.agents.language_pod import PodSpec
+    from acezero.cli.factory import llm_client_from_ref
+    from acezero.utils import rule_probes
+    from acezero.utils.rule_coverage import parse_rules
+
+    try:
+        feature_text = feature_path.read_text()
+        rules = parse_rules(feature_text)
+        test_file, impl_file = handle.file_paths_for(feature_path)
+        if not rules or not impl_file.exists() or not test_file.exists():
+            return
+        prompt = rule_probes.probe_prompt(
+            rules, Path(_display_path(impl_file, config.project_root)).as_posix(), impl_file.read_text(),
+            rule_probes.example_inputs(feature_text), _top_imports(test_file.read_text()),
+        )
+        reply = llm_client_from_ref(config.rule_probes).generate(prompt)["content"]
+        probes = rule_probes.parse_probes(reply, [rule["id"] for rule in rules])
+        spec = PodSpec(feature_requirement="", test_file=test_file,
+                       implementation_file=impl_file, cycle_number=0)
+        output = handle.runner._pod.run_rule_probes(spec, probes["source"]) if probes["tests"] else ""
+        outcomes = rule_probes.probe_outcomes(output, probes["tests"])
+        report = rule_probes.probe_report(outcomes)
+        saved = config.project_root / ".ace" / "runs" / f"{feature_path.stem}.probes.py"
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(probes["source"])
+    except Exception as exc:  # noqa: BLE001 -- advice only, never fails a build
+        logger.warning("rule probes failed: %s", exc)
+        return
+    flagged = len({outcome["rule"] for outcome in outcomes if outcome["outcome"] != "passed"})
+    unchecked = [rule["id"] for rule in rules if rule["id"] not in probes["tests"].values()]
+    detail = f"{flagged} of {len(rules)} rule(s) may not hold" + (
+        f"; no probe for {', '.join(unchecked)}" if unchecked else ""
+    )
+    print(f"  Rule probes (advice, {config.rule_probes}): {detail}")
+    for line in report:
+        print(f"    {line}")
+    _build_step(events, "finish", "rule probes", not report and not unchecked, detail,
+                outcomes=outcomes, unchecked=unchecked,
+                probes=Path(_display_path(saved, config.project_root)).as_posix())
 
 
 def _report_mutations(pod, mutation_findings: list[dict], events) -> None:
