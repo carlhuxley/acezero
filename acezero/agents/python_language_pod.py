@@ -1057,6 +1057,16 @@ class PythonLanguagePod:
             "gate": {"gate": "mutation", "passed": not survivors, "detail": report},
         }
 
+    def run_rule_probes(self, spec: PodSpec, source: str) -> str:
+        """features/rule_probes.feature (glue): the probe file, run once in
+        the sandbox beside the implementation and its siblings, without the
+        build's own tests. Returns pytest's output, for probe_outcomes."""
+        files = self._sibling_files(spec)
+        files[self._key(spec.implementation_file)] = spec.implementation_file.read_text()
+        files[self._key(spec.test_file.with_name("test_ace_rule_probes.py"))] = source
+        result = self._orchestrator.pulse(files)
+        return f"{result.output}\n{result.error or ''}"
+
     def recheck_mutations(self) -> dict | None:
         """features/mutation_recheck.feature (glue): each finding's mutant
         made again in its file's final code and run against that file's
