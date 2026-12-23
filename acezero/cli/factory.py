@@ -387,6 +387,7 @@ def build_agent(
         project_id=config.playbook_id, project_path=str(config.project_root),
         playbook_id=config.playbook_id, cognitive_trace=config.cognitive_trace,
         refactor_size_check=config.refactor_size_check,
+        red_test_view=config.red_test_view,
     )
     planner = IncrementalPlanner(
         llm_client=llm_client,
