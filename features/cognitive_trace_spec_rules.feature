@@ -67,7 +67,11 @@
 #    - The scenario's tagged rules: rule_coverage.parse_rules and
 #      scenario_rules (acezero/utils/rule_coverage.py) on
 #      PodSpec.gherkin_context, matched on PodSpec.scenario_name. None when
-#      there is no Gherkin context or the scenario has no tags.
+#      there is no Gherkin context or the scenario has no tags. A Scenario
+#      Outline row is named "<outline name> [example N]"
+#      (gherkin_feature_bridge), so a name with no exact match is tried
+#      again without that ending. Added 2026-12-23: a downstream report
+#      found every outline row got no rules, 43 of one build's 51 cycles.
 #    - WorkerAgent GREEN prompts (_impl_prompt, _patch_prompt,
 #      _multi_file_patch_prompt), when cognitive_trace is on and the
 #      scenario has tagged rules: a section "Spec rules this scenario must

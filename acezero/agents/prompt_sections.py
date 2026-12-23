@@ -19,6 +19,7 @@ SECTION_HEADERS = (
     ("Test failure output:", "Test failure output"),
     ("Patch failure output", "Patch failure output"),
     ("Lint findings (ruff)", "Lint findings"),
+    ("Spec rules this scenario must meet", "Spec rules"),
     ("Playbook guidance:", "Playbook guidance"),
     ("Reviewed test rules", "Reviewed test rules"),
     ("Assertion contract rules:", "Assertion contract rules"),

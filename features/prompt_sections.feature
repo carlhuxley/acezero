@@ -93,6 +93,23 @@
 #        tests/test_prompt_sections.py::test_header_registry_and_lint_and_current_code_section_sizes
 #        is updated by hand to match.
 #
+# Part 4 (spec 2026-12-23): the spec rules heading. Build with
+# --scenario "Spec rules are their own section" and the command above, but
+# with --test tests/test_prompt_sections_spec_rules.py, for the reason part
+# 2 gives. features/green_spec_rules.feature gives every GREEN prompt a
+# section headed "Spec rules this scenario must meet (from the spec's
+# header; ...):". Without an entry here it is counted as part of the
+# section before it, so the event log could not show whether GREEN got the
+# rules; a downstream report found that while tracing a bug in which it
+# did not.
+#   [R7] SECTION_HEADERS gains ("Spec rules this scenario must meet",
+#        "Spec rules") right before ("Playbook guidance:", "Playbook
+#        guidance"), so it has 19 pairs. Nothing else changes.
+#        This changes part 1's table again: R2's list and the scenario "The
+#        header table is exact" now say 19 pairs, and
+#        tests/test_prompt_sections.py::test_header_registry_and_lint_and_current_code_section_sizes
+#        is updated by hand to match.
+#
 # Not in scope: token counts (the caller estimates them from chars);
 # calling it from WorkerAgent (features/worker_agent.feature R5).
 #
@@ -114,7 +131,7 @@ Feature: A worker prompt is split into named, sized sections
 
   @rule-R2
   Scenario: The header table is exact
-    Then SECTION_HEADERS has 18 pairs, its first is ("Existing module (", "Existing module") and its last is ("COGNITIVE TRACE", "Cognitive trace")
+    Then SECTION_HEADERS has 19 pairs, its first is ("Existing module (", "Existing module") and its last is ("COGNITIVE TRACE", "Cognitive trace")
     And prompt_sections("Lint findings (ruff) in the module; fix each one:\n- line 1: F401\n") == [{"name": "Lint findings", "chars": 65}]
     And prompt_sections("  Current code:\nx = 1\n") == [{"name": "Current code", "chars": 22}]
 
@@ -150,3 +167,9 @@ Feature: A worker prompt is split into named, sized sections
     Given prompt = "Add exactly ONE new pytest test for: Process an order\n\nReviewed test rules (a person approved each one; follow every one):\n- [ctx-2] Start every new test file with the two SPDX lines.\n\nAssertion contract rules:\n- Use tmp_path for files.\nOutput only valid Python code."
     Then [s["name"] for s in prompt_sections(prompt)] == ["Task", "Reviewed test rules", "Assertion contract rules"]
     And SECTION_HEADERS has ("Reviewed test rules", "Reviewed test rules") right before ("Assertion contract rules:", "Assertion contract rules")
+
+  @rule-R7
+  Scenario: Spec rules are their own section
+    Given prompt = "Write the minimal implementation to make the failing tests pass.\nFeature: kinds\n\nSpec rules this scenario must meet (from the spec's header; the test gives one example of each, and the code must meet the rule, not just the example):\n[R6] Titles name a kind in the singular or plural.\n\nPlaybook guidance:\n- Keep it small.\n"
+    Then [s["name"] for s in prompt_sections(prompt)] == ["Task", "Spec rules", "Playbook guidance"]
+    And SECTION_HEADERS has ("Spec rules this scenario must meet", "Spec rules") right before ("Playbook guidance:", "Playbook guidance")

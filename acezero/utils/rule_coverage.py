@@ -106,18 +106,18 @@ def scenario_spec_rules(feature_text, scenario_name):
     [{"id", "text"}] in tag order (features/cognitive_trace_spec_rules.feature
     part 2). [] when there is no feature text or name, no such scenario, or
     the rules cannot be read; tags naming no stated rule are skipped, as
-    rule_coverage reports them. Hand-written glue."""
+    rule_coverage reports them. An outline row's name, "<name> [example N]",
+    finds its outline's rules. Hand-written glue."""
     if not feature_text or not scenario_name:
         return []
     try:
         rules = {rule["id"]: rule["text"] for rule in parse_rules(feature_text)}
     except ValueError:
         return []
-    for scenario in scenario_rules(feature_text):
-        if scenario["scenario"] == scenario_name:
-            return [{"id": rule_id, "text": rules[rule_id]}
-                    for rule_id in scenario["rules"] if rule_id in rules]
-    return []
+    tagged = {scenario["scenario"]: scenario["rules"] for scenario in reversed(scenario_rules(feature_text))}
+    # An outline row is named "<outline name> [example N]" (gherkin_feature_bridge).
+    rule_ids = tagged.get(scenario_name, tagged.get(re.sub(r" \[example \d+\]$", "", scenario_name), []))
+    return [{"id": rule_id, "text": rules[rule_id]} for rule_id in rule_ids if rule_id in rules]
 
 
 def rule_coverage(feature_text):

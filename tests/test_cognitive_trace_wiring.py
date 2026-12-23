@@ -458,3 +458,49 @@ def test_an_untagged_scenario_is_checked_as_before(tmp_path):
     pod, _ = _pod(tmp_path, ScriptedClient(f"{_trace()}\n{_FENCE}"))
 
     assert pod.run_green(_ruled_spec(tmp_path, "No rules")).passed is True
+
+
+_OUTLINE_FEATURE = """# [R1] Titles name a kind.
+# [R2] Plain rule.
+
+Feature: Kinds
+
+  @rule-R1
+  Scenario Outline: The title decides the kind
+    When kind("<title>") is called
+    Then the result is "<kind>"
+
+    Examples:
+      | title       | kind   |
+      | Birth Index | birth  |
+      | Deaths      | death  |
+
+  @rule-R2
+  Scenario: Literally named [example 1]
+    Given x
+"""
+
+
+def test_an_outline_row_gets_its_outlines_rules():
+    from acezero.utils.rule_coverage import scenario_spec_rules
+
+    rule_1 = [{"id": "R1", "text": "Titles name a kind."}]
+    assert scenario_spec_rules(_OUTLINE_FEATURE, "The title decides the kind [example 2]") == rule_1
+    assert scenario_spec_rules(_OUTLINE_FEATURE, "The title decides the kind") == rule_1
+    assert scenario_spec_rules(_OUTLINE_FEATURE, "The title decides the kind [example 2] again") == []
+    assert scenario_spec_rules(_OUTLINE_FEATURE, "Literally named [example 1]") == [
+        {"id": "R2", "text": "Plain rule."},
+    ]
+
+
+def test_green_prompt_for_an_outline_row_lists_its_rules(tmp_path):
+    import dataclasses
+
+    spec = dataclasses.replace(
+        _spec(tmp_path), gherkin_context=_OUTLINE_FEATURE,
+        scenario_name="The title decides the kind [example 1]",
+    )
+    prompt = WorkerAgent(ScriptedClient())._impl_prompt(spec, "", "", [])
+
+    assert "Spec rules this scenario must meet" in prompt
+    assert "[R1] Titles name a kind.\n" in prompt
