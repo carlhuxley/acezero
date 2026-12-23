@@ -98,6 +98,9 @@ class ProjectConfig:
     # features/rule_probes.feature: the model that, after a build, probes each
     # spec rule with inputs the examples don't use (advice only). "" is off.
     rule_probes: str = ""
+    # features/red_test_view.feature: RED sees the test file with all but the
+    # last two test bodies folded. On by default.
+    red_test_view: bool = True
     # existing files `ace tdd --edit` lets GREEN patch alongside the
     # feature's own implementation file (PodSpec.extra_target_files).
     # CLI-only, not read from .ace/config.yaml -- which files a coordinated
@@ -277,6 +280,7 @@ class ProjectConfig:
             mutation_limit=_mutation_limit(raw.get("mutation_limit", 10)),
             refactor_size_check=bool(raw.get("refactor_size_check", True)),
             rule_probes=str(raw.get("rule_probes") or ""),
+            red_test_view=bool(raw.get("red_test_view", True)),
             curator_mode=curator_mode,
             dream_engine=dream_engine,
             sandbox_layout=sandbox_layout,

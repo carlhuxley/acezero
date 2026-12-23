@@ -11,7 +11,7 @@ SECTION_HEADERS = (
     ("Existing file (", "Existing file"),
     ("Outline of ", "Outline"),
     ("Module context (AST signatures):", "Module context"),
-    ("Existing tests (already in the file):", "Existing tests"),
+    ("Existing tests (already in the file", "Existing tests"),
     ("Current code:", "Current code"),
     ("Acceptance criteria", "Acceptance criteria"),
     ("Already-built sibling modules", "Sibling modules"),

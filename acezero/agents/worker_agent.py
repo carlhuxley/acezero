@@ -252,6 +252,13 @@ _DEFAULT_TEST_RULES = [
 ]
 
 
+# features/red_test_view.feature (glue): the heading over the folded file.
+_RED_TEST_VIEW_HEADING = (
+    "Existing tests (already in the file; only the last two tests and the "
+    "fixtures and helpers are shown whole, the other bodies are folded):"
+)
+
+
 class WorkerAgent:
     """
     Generates code for each TDD phase given a PodSpec and optional context.
@@ -265,6 +272,7 @@ class WorkerAgent:
         retrieval_service=None, team_id: str | None = None, project_id: str | None = None,
         project_path: str | None = None, playbook_id: str | None = None,
         cognitive_trace: bool = False, refactor_size_check: bool = False,
+        red_test_view: bool = False,
     ) -> None:
         self.llm_client = llm_client
         self.event_sink = None
@@ -304,6 +312,9 @@ class WorkerAgent:
         # and parsing exactly.
         self.cognitive_trace = cognitive_trace
         self.refactor_size_check = refactor_size_check
+        # features/red_test_view.feature: RED sees the test file with all but
+        # the last two test bodies folded. False shows the whole file.
+        self.red_test_view = red_test_view
         self.last_curated_ids: list[str] = []
         # features/red_curated_rules.feature R4: ids of the reviewed rules
         # the last RED prompt showed.
@@ -482,8 +493,14 @@ class WorkerAgent:
         if existing_code:
             # features/red_append.feature: the pod appends the reply to the
             # file on disk, so a large file is never retyped.
+            heading = "Existing tests (already in the file):"
+            if self.red_test_view:
+                from acezero.utils.red_test_view import red_test_view
+
+                heading = _RED_TEST_VIEW_HEADING
+                existing_code = red_test_view(existing_code)
             parts.append(
-                f"\nExisting tests (already in the file):\n{existing_code}"
+                f"\n{heading}\n{existing_code}"
                 "\n\nOutput ONLY what to append to this file: the ONE new test, "
                 "plus any import or helper it needs that the file lacks. Do not "
                 "repeat the existing tests; they are kept as they are. To test a "
