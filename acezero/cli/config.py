@@ -95,6 +95,9 @@ class ProjectConfig:
     # features/refactor_size.feature: drop a refactor that makes the code
     # bigger, counted in AST nodes. On by default.
     refactor_size_check: bool = True
+    # features/module_patching.feature: reject GREEN and REFACTOR code that
+    # sets or deletes an attribute on something it imported. On by default.
+    module_patch_check: bool = True
     # features/rule_probes.feature: the model that, after a build, probes each
     # spec rule with inputs the examples don't use (advice only). "" is off.
     rule_probes: str = ""
@@ -279,6 +282,7 @@ class ProjectConfig:
             mutation_advice=bool(raw.get("mutation_advice", False)),
             mutation_limit=_mutation_limit(raw.get("mutation_limit", 10)),
             refactor_size_check=bool(raw.get("refactor_size_check", True)),
+            module_patch_check=bool(raw.get("module_patch_check", True)),
             rule_probes=str(raw.get("rule_probes") or ""),
             red_test_view=bool(raw.get("red_test_view", True)),
             curator_mode=curator_mode,
