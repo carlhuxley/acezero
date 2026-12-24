@@ -34,6 +34,7 @@ from acezero.utils.ast_shape import ProtectedShape, diff_protected_shapes, extra
 from acezero.utils.call_trace import failed_test_ids, functions_run
 from acezero.utils.cognitive_trace import check_reply, split_reply
 from acezero.utils.missing_imports import add_missing_imports, add_spec_imports, spec_imports
+from acezero.utils.module_patching import new_module_patches
 from acezero.utils.mutants import changed_lines, line_mutants, mutation_report, recheck_plan
 from acezero.utils.patcher import apply_multi_file_patch, apply_patch
 from acezero.utils.pytest_digest import failure_digest
@@ -92,6 +93,7 @@ class PythonLanguagePod:
         mutation_advice: bool = False,
         mutation_limit: int = 10,
         refactor_size_check: bool = False,
+        module_patch_check: bool = False,
         src_dir: Path | None = None,
         import_allow: Iterable[str] = (),
         source_packages: Iterable[Path] = (),
@@ -108,6 +110,8 @@ class PythonLanguagePod:
         self._lint_docstrings = lint_docstrings
         # features/refactor_size.feature R4: off unless asked; the config turns it on.
         self._refactor_size_check = refactor_size_check
+        # features/module_patching.feature R6: off unless asked; the config turns it on.
+        self._module_patch_check = module_patch_check
         self._docstring_baselines: dict[str, str | None] = {}
         # features/mutation_advice.feature (glue): off unless configured;
         # survivors collect here for the end-of-build report.
@@ -636,8 +640,9 @@ class PythonLanguagePod:
             error = f"ForbiddenImport: {exc}" if isinstance(exc, ForbiddenImportError) else str(exc)
             return self._failed_attempt(spec, "import filter", error, retrieved_bullet_ids)
         self._record_gate("import filter", True)
-        files = self._sibling_files(spec)
-        files.update(self._guard_tests(spec))
+        if rejected := self._reject_module_patches(spec, {"": existing_impl}, {"": impl_code}, retrieved_bullet_ids):
+            return rejected
+        files = {**self._sibling_files(spec), **self._guard_tests(spec)}
         files[self._key(spec.test_file)] = test_code
         files[self._key(spec.implementation_file)] = impl_code
 
@@ -659,6 +664,26 @@ class PythonLanguagePod:
         result.retrieved_bullet_ids = retrieved_bullet_ids
         result.cognitive_trace = trace
         return result
+
+    def _reject_module_patches(
+        self, spec: PodSpec, existing: dict[str, str], proposed: dict[str, str],
+        retrieved_bullet_ids: list[str],
+    ) -> PhaseResult | None:
+        """features/module_patching.feature R4: the failed attempt when a
+        proposed file newly changes another module, else None."""
+        if not self._module_patch_check:
+            return None
+        for filename, code in proposed.items():
+            patches = new_module_patches(existing.get(filename, ""), code)
+            if patches:
+                error = (
+                    f"MODULE_PATCHED: this code changes another module: {', '.join(patches)}. "
+                    "Change only this file's own code. If the test can't pass without this, "
+                    "the test is wrong."
+                )
+                return self._failed_attempt(spec, "module patching", error, retrieved_bullet_ids)
+        self._record_gate("module patching", True)
+        return None
 
     def _run_multi_file_green(self, spec: PodSpec, test_code: str, existing_impl: str) -> PhaseResult:
         """Coordinated GREEN across implementation_file + extra_target_files
@@ -755,6 +780,8 @@ class PythonLanguagePod:
                 error = f"ForbiddenImport ({filename}): {exc}" if isinstance(exc, ForbiddenImportError) else f"{filename}: {exc}"
                 return self._failed_attempt(spec, "import filter", error, retrieved_bullet_ids)
         self._record_gate("import filter", True)
+        if rejected := self._reject_module_patches(spec, existing_by_file, patch_result.patched, retrieved_bullet_ids):
+            return rejected
 
         files = self._sibling_files(spec, exclude={self._key(p) for p in all_targets})
         files.update(self._guard_tests(spec))
@@ -959,6 +986,13 @@ class PythonLanguagePod:
                 return PhaseResult(passed=False, output="", error=f"ForbiddenImport: {exc}")
             return PhaseResult(passed=False, output="", error=str(exc))
         self._record_gate("import filter", True)
+
+        if self._module_patch_check:  # features/module_patching.feature R5
+            patches = new_module_patches(current_code, refactored_code)
+            detail = f"changes another module: {', '.join(patches)}" if patches else ""
+            self._record_gate("module patching", not patches, detail)
+            if patches:
+                return self._refactor_skipped(spec, detail)
 
         cycle_start = self._cycle_start_impl.get((str(spec.implementation_file), spec.cycle_number))
         if cycle_start is not None:

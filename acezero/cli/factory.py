@@ -409,6 +409,7 @@ def build_agent(
         lint_docstrings=config.lint_docstrings,
         mutation_advice=config.mutation_advice, mutation_limit=config.mutation_limit,
         refactor_size_check=config.refactor_size_check,
+        module_patch_check=config.module_patch_check,
         src_dir=config.src_dir, import_allow=tuple(config.import_allow),
         source_packages=_source_package_dirs(config.sandbox_source_packages),
     )
