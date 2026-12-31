@@ -21,6 +21,7 @@ from acezero.utils.cognitive_trace import split_reply
 from acezero.utils.curated_rules import CURATED_TAG, curated_test_rules
 from acezero.utils.refactor_scope import scope_note
 from acezero.utils.rule_coverage import scenario_spec_rules
+from acezero.utils.scenario_view import scenario_view
 
 _PLAYBOOK_SECTION = "strategies_and_hard_rules"
 _TEST_RULES_SECTION = "test_assertion_rules"
@@ -259,6 +260,17 @@ _RED_TEST_VIEW_HEADING = (
 )
 
 
+def acceptance_criteria(spec: PodSpec) -> str:
+    """RED's Gherkin section: the feature file with only this cycle's scenario
+    (features/red_one_scenario.feature), or whole when it can't be told."""
+    view = scenario_view(spec.gherkin_context, spec.scenario_name)
+    scope = (
+        "use exact values from relevant scenarios" if view == spec.gherkin_context
+        else "this scenario only; use its exact values"
+    )
+    return f"\nAcceptance criteria (Gherkin — {scope}):\n```gherkin\n{view}\n```"
+
+
 class WorkerAgent:
     """
     Generates code for each TDD phase given a PodSpec and optional context.
@@ -455,19 +467,17 @@ class WorkerAgent:
             # features/red_guard.feature: run_red rejects a rewrite with no
             # new test, so "it must fail" can no longer be met by adding
             # nothing for a scenario the code already handles.
-            "It should FAIL against the current code (RED phase). If the code "
-            "already does what this scenario asks, still add the test: it will "
-            "pass, and the cycle is recorded as already satisfied. Never reply "
-            "without a new test.",
+            # features/red_one_scenario.feature: told to fail, RED tested another
+            # scenario when the code already handled this one.
+            "Test this scenario and no other. If the code already does what it "
+            "asks, the test will pass, and that is fine: the cycle is recorded "
+            "as already satisfied. Never reply without a new test.",
             "Give it a unique name and do not repeat an existing test's case.",
             _SANDBOX_IMPORT_RULE,
             _flat_import_rule(spec),
         ]
         if spec.gherkin_context:
-            parts.append(
-                f"\nAcceptance criteria (Gherkin — use exact values from relevant scenarios):\n"
-                f"```gherkin\n{spec.gherkin_context}\n```"
-            )
+            parts.append(acceptance_criteria(spec))
         if spec.dependency_context:
             parts.append(f"\n{spec.dependency_context}")
         guidance = self._curated_test_guidance()

@@ -206,9 +206,10 @@ def test_the_red_prompt_asks_for_a_test_even_when_the_code_already_passes(tmp_pa
     prompt = WorkerAgent(MagicMock())._test_prompt(_spec(tmp_path), EXISTING)
 
     assert "Add exactly ONE new pytest test for: add two numbers" in prompt
-    assert "If the code already does what this scenario asks, still add the test" in prompt
+    assert "Test this scenario and no other. If the code already does what it asks, the test will pass" in prompt
     assert "Never reply without a new test." in prompt
-    assert "must FAIL" not in prompt
+    # Told to fail, RED tested another scenario instead (features/red_one_scenario.feature).
+    assert "FAIL" not in prompt
 
 
 def test_the_red_prompt_asks_only_for_what_to_append(tmp_path):

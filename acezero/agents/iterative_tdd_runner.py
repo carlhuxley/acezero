@@ -172,6 +172,19 @@ class IterativeTDDRunner:
         )
         return TDDCycleRunner(self._pod, **runner_kwargs)
 
+    def _emit_test_planned(self, increment, scenario: str, cycle: int) -> None:
+        """Log what the planner asked RED for, so a test for the wrong scenario
+        can be traced (features/red_one_scenario.feature)."""
+        if self.event_log is None:
+            return
+        try:
+            self.event_log.emit(
+                "test_planned", scenario=scenario, cycle=cycle,
+                data={"test_name": increment.test_name, "description": increment.description},
+            )
+        except Exception as exc:  # noqa: BLE001 -- the log never breaks a build
+            logger.warning("IterativeTDDRunner: could not emit the planned test — %s", exc)
+
     def _emit_guard_selection(self) -> None:
         """Emit the pod's optional pre-build guard selection, if available."""
         guard_selection = getattr(self._pod, "last_guard_selection", None)
@@ -393,6 +406,7 @@ class IterativeTDDRunner:
                 pinned_test_file = increment.test_file
                 pinned_impl_file = increment.implementation_file
 
+            self._emit_test_planned(increment, sname, i)
             skip_result = self._redundancy_skip(increment, increment.test_file, exact_only=True)
             if skip_result is not None:
                 results.append(skip_result)

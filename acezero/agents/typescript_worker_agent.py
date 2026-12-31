@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 
 from acezero.agents.language_pod import PodSpec
+from acezero.agents.worker_agent import acceptance_criteria
 
 _DEFAULT_HARD_RULES = [
     "Use camelCase for ALL identifiers — variables, parameters, properties, private fields. Never snake_case.",
@@ -138,19 +139,17 @@ class TypeScriptWorkerAgent:
     def _test_prompt(self, spec: PodSpec, existing_code: str) -> str:
         stem = spec.test_file.stem.replace(".test", "").replace("test_", "")
         parts = [
-            f"Add ONE new failing vitest test for: {spec.feature_requirement}",
+            f"Add ONE new vitest test for: {spec.feature_requirement}",
             f"Test file: {spec.test_file.name}",
             f"Implementation file: {spec.implementation_file.name}",
-            "The new test must FAIL before any implementation exists (RED phase).",
+            "Test this scenario and no other. If the code already does what it "
+            "asks, the test will pass, and that is fine. Never reply without a new test.",
             "Do NOT duplicate or overlap with any existing test.",
             "vitest globals (describe, it, test, expect, beforeEach) are available without imports.",
             f"Import the implementation with: import {{ ... }} from './{stem}';",
         ]
         if spec.gherkin_context:
-            parts.append(
-                f"\nAcceptance criteria (Gherkin — use exact values from relevant scenarios):\n"
-                f"```gherkin\n{spec.gherkin_context}\n```"
-            )
+            parts.append(acceptance_criteria(spec))
         hard_rules = self._get_hard_rules(spec.feature_requirement)
         if hard_rules:
             parts.append("\nHard constraints (violations cause automatic rejection):\n" + "\n".join(f"- {r}" for r in hard_rules))

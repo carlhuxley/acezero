@@ -53,6 +53,9 @@
 # mutation gate's glue (features/mutation_advice.feature). Added by hand
 # with the glue: a one-word change to the set and to the test that pins it.
 #
+# 2026-12-24: KINDS gains "test_planned", what the planner asked RED for
+# (features/red_one_scenario.feature). Added by hand in the same way.
+#
 # acezero/ui/build_events.py (new). Standard library only, and it imports
 # nothing from acezero (ui/ must not pull in anything else). Its public
 # names are exactly SCHEMA_VERSION, KINDS, BuildEventLog and read_events;
@@ -63,7 +66,7 @@
 #       "code_diff", "pulse", "red_rejected", "cognitive_trace",
 #       "bullets_retrieved", "bullet_learned", "bullet_retired",
 #       "record_written", "reply_delta", "scenario_start",
-#       "scenario_end", "build_step", "mutation_advice"})
+#       "scenario_end", "build_step", "mutation_advice", "test_planned"})
 #   class BuildEventLog:
 #       def __init__(self, project_root: Path | str, feature_stem: str, *,
 #                    run_id: str | None = None,
@@ -158,7 +161,7 @@ Feature: A build event log that records a build as it happens
     Given acezero/ui/build_events.py is parsed with ast
     Then every import is from the standard library and none is from acezero
     And its top-level class, function and assigned names not starting with "_" are exactly {"SCHEMA_VERSION", "KINDS", "BuildEventLog", "read_events"}
-    And SCHEMA_VERSION == 1 and KINDS is the frozenset of the 19 kinds in the header, "scenario_start", "scenario_end" and "build_step" among them
+    And SCHEMA_VERSION == 1 and KINDS is the frozenset of the 21 kinds in the header, "scenario_start", "scenario_end" and "build_step" among them
 
   @rule-R1
   Scenario: The log opens a new file named after the feature and the start time
