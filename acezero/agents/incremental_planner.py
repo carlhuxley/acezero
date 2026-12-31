@@ -13,6 +13,7 @@ from pathlib import Path
 
 from acezero.utils.collaborator_summary import collaborator_modules
 from acezero.utils.repo_map import REPO_MAP_BUDGET_CHARS, build_repo_map, resolve_modules
+from acezero.utils.scenario_view import scenario_view
 
 logger = logging.getLogger(__name__)
 
@@ -222,21 +223,21 @@ Output EITHER "COMPLETE" or ONE pipe-delimited line.
         framework = "vitest" if self._target_language == "typescript" else "pytest"
         prompt = f"""You are planning TDD tests for: "{requirement}"
 
-Plan ONE failing {framework} test for this SPECIFIC Gherkin scenario:
+Plan ONE {framework} test for this SPECIFIC Gherkin scenario:
 
   Scenario: {name}
 {step_lines}
 
-Full feature file for reference:
+The feature file, with only this scenario:
 ```gherkin
-{gherkin_context}
+{scenario_view(gherkin_context, name)}
 ```
 
 {codebase_ctx or "No tests or implementation yet."}
 {path_instructions}
 The test MUST:
 1. Use the EXACT input values and expected outputs stated in the scenario above
-2. FAIL against the current implementation (RED phase)
+2. Test this scenario and no other, even if the current implementation already passes it
 3. NOT duplicate any existing test
 4. Be API-compatible with existing tests — if existing tests assert a scalar return value,
    this test must also assert a scalar; do NOT introduce a dict/tuple/dataclass return
